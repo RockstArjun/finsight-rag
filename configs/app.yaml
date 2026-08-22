@@ -1,0 +1,6 @@
+app:
+  name: finsight-rag
+  max_self_correction_retries: 2
+  top_k_retrieval: 12
+  top_k_after_rerank: 5
+  relevance_threshold: 0.55   # below this, trigger web-search fallback

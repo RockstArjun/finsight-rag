@@ -1,0 +1,18 @@
+[project]
+name = "finsight-rag"
+version = "0.1.0"
+description = "Multi-agent RAG copilot for equity research, built on LangGraph + LangChain + Ollama"
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 100
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

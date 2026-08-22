@@ -1,0 +1,6 @@
+ollama:
+  generation_model: gemma4:12b-mlx
+  embedding_model: bge-m3
+reranker:
+  model: BAAI/bge-reranker-v2-m3
+  device: cpu

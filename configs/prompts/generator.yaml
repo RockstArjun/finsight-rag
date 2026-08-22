@@ -1,0 +1,7 @@
+# Prompt template for the generator agent.
+# Keep prompts versioned here (not hardcoded in Python) so they can be
+# iterated on and evaluated independently of code changes.
+system: |
+  TODO: write the generator system prompt.
+template: |
+  TODO: write the generator user-turn template with {variables}.

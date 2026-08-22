@@ -1,0 +1,7 @@
+# Prompt template for the relevance_grader agent.
+# Keep prompts versioned here (not hardcoded in Python) so they can be
+# iterated on and evaluated independently of code changes.
+system: |
+  TODO: write the relevance_grader system prompt.
+template: |
+  TODO: write the relevance_grader user-turn template with {variables}.

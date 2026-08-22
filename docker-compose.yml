@@ -1,0 +1,62 @@
+# docker-compose.yml
+
+version: "3.9"
+# ↑ Tells Docker Compose which syntax version to use.
+#   3.9 is stable and supported on all recent Docker Desktop versions.
+
+services:
+  qdrant:
+  # ↑ "services" is the list of containers you want Docker to run.
+  #   We only have one: qdrant. Ollama is already running natively — no entry needed.
+
+    image: qdrant/qdrant:latest
+    # ↑ Which Docker image to download and run.
+    #   "qdrant/qdrant" is the official image from Docker Hub.
+    #   ":latest" means always use the newest stable release.
+    #   First time you run this, Docker downloads it automatically.
+
+    container_name: finsight-qdrant
+    # ↑ Without this, Docker auto-generates a random name like "finsight-rag-qdrant-1".
+    #   Setting it explicitly means every command you type uses this predictable name:
+    #   docker logs finsight-qdrant
+    #   docker stop finsight-qdrant
+    #   No guessing.
+
+    ports:
+      - "6333:6333"
+      # ↑ Format is "YOUR_MAC_PORT:CONTAINER_PORT".
+      #   Qdrant inside Docker listens on port 6333.
+      #   This line punches a hole so your Mac can reach it at localhost:6333.
+      #   This is also the Web UI port — open localhost:6333/dashboard in browser.
+
+      - "6334:6334"
+      # ↑ Qdrant's gRPC port. The Python qdrant-client library uses this
+      #   for bulk operations (upserting thousands of vectors during ingestion).
+      #   gRPC is faster than REST for high-volume writes.
+      #   You don't call this manually — the Python client uses it automatically.
+
+    volumes:
+      - ./data/qdrant_storage:/qdrant/storage
+      # ↑ This is the most important line. Without it, ALL your indexed data
+      #   (every chunk embedding you worked hours to ingest) disappears the
+      #   moment the container restarts.
+      #
+      #   Format is "YOUR_PATH:CONTAINER_PATH".
+      #
+      #   Left side  → ./data/qdrant_storage
+      #                A folder inside your project on the external SSD.
+      #                The "./" means "relative to where this docker-compose.yml sits."
+      #                So it resolves to: /Volumes/YourSSD/finsight-rag/data/qdrant_storage
+      #
+      #   Right side → /qdrant/storage
+      #                Where Qdrant stores everything inside the container.
+      #
+      #   Effect: Qdrant writes to the container path, but Docker
+      #   secretly redirects those writes to your SSD folder.
+      #   Container restarts? Data survives. SSD unplugged? Data survives there too.
+
+    restart: unless-stopped
+    # ↑ What to do if the container crashes or your Mac reboots.
+    #   "unless-stopped" = automatically restart Qdrant every time,
+    #   UNLESS you deliberately stopped it yourself with "docker stop".
+    #   This means as long as Docker Desktop is running, Qdrant is running.
