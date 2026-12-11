@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 sys.path.insert(0, str(Path(__file__).parent))
 
 from naive_rag_baseline import run_naive_rag
+from hybrid_rag import run_hybrid_rag
 from finsight.ingestion.pipeline import build_vectorstore
 
 
@@ -20,20 +21,24 @@ def main():
     items = load_eval_set("data/golden_eval_set.jsonl")
     vector_store = build_vectorstore()
 
-    print(f"Running {len(items)} eval questions...\n")
+    print(f"Running {len(items)} eval questions through BOTH pipelines...\n")
 
     for item in items:
-        result = run_naive_rag(item["question"], k=5, vector_store=vector_store)
+        naive = run_naive_rag(item["question"], k=5, vector_store=vector_store)
+        hybrid = run_hybrid_rag(item["question"])
 
         print("=" * 70)
         print(f"[{item['id']}] {item['category']}")
         print(f"Q: {item['question']}")
         print(f"\nGround truth:\n  {item['ground_truth']}")
-        print(f"\nRetrieved sources:")
-        for r in result["retrieved_chunks"]:
-            m = r["metadata"]
-            print(f"  - {m.get('ticker')} {m.get('doc_type')} {m.get('filing_date')} (score={r['score']:.3f})")
-        print(f"\nActual answer:\n  {result['answer']}")
+
+        print(f"\n--- NAIVE (Phase 2) ---")
+        print(f"Sources: {[r['metadata'].get('ticker') for r in naive['retrieved_chunks']]}")
+        print(f"Answer: {naive['answer'][:300]}")
+
+        print(f"\n--- HYBRID + RERANKED (Phase 3) ---")
+        print(f"Sources: {[r['metadata'].get('ticker') for r in hybrid['retrieved_chunks']]}")
+        print(f"Answer: {hybrid['answer'][:300]}")
         print()
 
 
