@@ -1,6 +1,6 @@
 # Module 1 — Advanced Retrieval Engine
 
-**Status:** Planning; no Module 1 implementation work is started by this document.  
+**Status:** In progress; Spec Kit is initialized and the first bounded retrieval-foundation slice is implemented locally.
 **Goal:** make retrieval quality reproducible and explainable before adding more agent complexity.  
 **Starting commit:** `b0e4553` — hybrid retrieval prototype.
 
@@ -16,8 +16,8 @@ These findings come from code inspection. Runtime behavior and data quality stil
 |---|---|---|
 | Filing source metadata | Loader derives ticker, form, and filed date from a filename; attaches section and source path | No SEC accession/source URL, report-period start/end, fiscal-year mapping, page/HTML anchor, checksum, or parser version contract. Filename inference is fragile. |
 | Evaluation set | 13 JSONL questions with answer text and expected-source hints | Too small for robust conclusions; mostly source-document labels rather than judged supporting evidence IDs/ranks. Some notes indicate expected failure rather than a neutral judgment. |
-| Chunk IDs | Prose and tables use random UUIDs | IDs change on re-ingestion, making relevance judgments, diffs, cache reuse, and run comparisons unstable. |
-| Prose chunking | Groups prose chunks by token budget and overlap | The current splitter may merge different sections and assigns metadata from the first prose element to the resulting prose chunks; section boundaries can therefore be lost/mislabeled. Oversized elements are kept intact. |
+| Chunk IDs | Prose and tables now use deterministic UUIDs derived from versioned SHA-256 identity payloads containing source metadata, chunk position/type, settings, and content | New IDs satisfy Qdrant's UUID point-ID contract. Existing Qdrant/BM25 points retain their old IDs until a separately planned reindex. |
+| Prose chunking | Groups prose chunks by token budget and overlap; now flushes and resets overlap at section boundaries | Oversized elements remain intact. Unit coverage is in place; production corpus section metadata remains `unknown` for the currently indexed snapshot. |
 | Table extraction | Table elements become single cleaned text chunks; oversized chunks are flagged | `str(element)` is not a proven structured table representation; headers, units, footnotes, periods, and row relationships may be lost. Oversized tables are not handled specially beyond a flag. |
 | Vector retrieval | Qdrant similarity with metadata equality filters | Need to validate schema/index coverage, exact period semantics, filter behavior, and stable corpus/index versioning. Vector size default is configured separately and can drift from the embedding model. |
 | BM25 | Tokenizes alphanumeric lowercase words, searches all in-memory chunks, supports exact scalar filters | No phrase/field-aware or numeric normalization; filter semantics are narrower than a financial query filter; index is an in-memory pickle with no manifest/version consistency check. Only load trusted local artifacts because pickle deserialization can execute code. |
@@ -26,7 +26,7 @@ These findings come from code inspection. Runtime behavior and data quality stil
 | Hybrid fusion | Top-k vector and BM25 lists fused by RRF | Need a judged experiment for candidate depth and RRF parameter. Reranker input currently receives only the fused top-k, which may limit recall before reranking. |
 | Reranking | CrossEncoder scores the candidates; loaded lazily in prototype | Model/version and runtime need to be recorded; download/startup behavior, CPU cost, and improvement on this corpus are not yet measured. |
 | Eval runner | Runs naive and hybrid generation and prints a shortened answer | It does not calculate Recall@k, MRR, NDCG, citation correctness, or save structured per-query results. Generative output confounds retrieval comparisons and adds cost/latency. |
-| Tests | Existing test directories include placeholders | Retrieval, filtering, ranking, stable IDs, evaluation metrics, and table metadata lack a trustworthy automated evidence suite. |
+| Tests | `tests/unit/test_chunkers.py` now has 9 offline tests for stable IDs, source/content/config changes, metadata copying, section boundaries, overlap isolation, oversized text, and tables | Filtering, fusion, BM25 persistence/consistency, reranking contracts, and retrieval metrics still need focused automated coverage. `tests/integration/test_retrieval.py` remains a placeholder. |
 
 ## 3. Learning objectives
 
@@ -147,9 +147,9 @@ Module 1 is complete when:
 6. Findings explain which configuration works for which query types; no unqualified “best retrieval” claim is made from one aggregate metric.
 7. README and module report state what is implemented, what remains incomplete, and how to reproduce the benchmark.
 
-## 8. First Spec Kit feature candidate
+## 8. Spec Kit feature in progress
 
-Start with a bounded vertical slice: **“Make filing chunks reproducible and preserve report metadata through ingestion.”** Its spec should define observable guarantees for stable source identity, required metadata, and safe re-ingestion. Keep retrieval ranking, query decomposition, and table parser replacement out of that first feature. Once its spec is reviewed, use Spec Kit to clarify, plan, task, implement, and converge.
+The first bounded slice is **“Deterministic Filing Chunks”** in `specs/001-deterministic-filing-chunks/`. It defines stable IDs and section-safe chunking, with an executable focused test suite. The spec intentionally does not change persisted indexes or claim a retrieval-quality improvement. Next Module 1 slices should add tests and implementation for typed metadata filters, fusion and BM25 corpus consistency, reranking boundaries, and judged retrieval metrics/benchmark reports.
 
 ## 9. Risks and decisions to resolve during specification
 
