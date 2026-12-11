@@ -1,6 +1,6 @@
 # FinSight AI — Project Blueprint
 
-A multi-agent RAG pipeline for equity research, built with LangGraph, LangChain, and Ollama. This document is the conceptual companion to the scaffolded repository (`finsight-rag-starter.zip`) and to `AGENT_SPECIFICATIONS.md`.
+A financial research intelligence platform for public-company filings. This blueprint describes the product direction; it is not a claim that the repository already implements every component. See [current state](docs/CURRENT_STATE.md), [product requirements](docs/PRODUCT_REQUIREMENTS.md), and [execution plan](docs/EXECUTION_PLAN.md) for implementation status and staged delivery.
 
 ## 1. The business problem
 
@@ -66,74 +66,25 @@ State is carried through the graph as a single `FinSightState` TypedDict (see `s
 | Evaluation | RAGAS | Standard RAG-quality metrics (faithfulness, relevancy, precision, recall). |
 | Document parsing | PyMuPDF, pdfplumber, `unstructured` | PDF text + table extraction for filings. |
 
-## 6. Folder structure
+## 6. Target repository structure
 
-```
-finsight-rag/
-├── README.md
-├── pyproject.toml
-├── requirements.txt
-├── .env.example
-├── docker-compose.yml        # Ollama + Qdrant
-├── Makefile
-├── configs/
-│   ├── app.yaml               # retrieval top_k, retry limits, thresholds
-│   ├── models.yaml            # Ollama + reranker model names
-│   ├── logging.yaml
-│   └── prompts/                # one versioned prompt template per agent
-├── data/
-│   ├── raw/                    # source PDFs/transcripts
-│   ├── processed/               # parsed/chunked output
-│   └── golden_eval_set.jsonl    # RAGAS evaluation set
-├── src/finsight/
-│   ├── ingestion/                # loaders, chunkers, metadata extraction, pipeline
-│   ├── indexing/                  # embeddings, Qdrant client, BM25 index
-│   ├── retrieval/                  # hybrid retriever, reranker, filter builder
-│   ├── agents/                      # the 8 LLM-reasoning agents (see agent spec doc)
-│   ├── tools/                        # financial calculator, web search, citation formatter
-│   ├── graph/                         # LangGraph state schema, nodes, edges, graph builder
-│   ├── memory/                         # cross-turn session/entity context
-│   ├── evaluation/                      # RAGAS harness, operational metrics
-│   ├── api/                              # FastAPI app, routes, schemas
-│   └── utils/                              # logging, config loading
-├── ui/
-│   └── streamlit_app.py
-├── tests/
-│   ├── unit/  integration/  e2e/
-├── notebooks/
-└── scripts/
-    ├── ingest_filings.py
-    └── run_eval.py
-```
+The target folder structure is maintained in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). It separates API transport, application use cases, domain rules, retrieval, provider adapters, workflow runtime, persistence, and observability. This is an incremental destination; avoid broad restructuring before Module 1 establishes stable interfaces.
 
-This mirrors how production LangGraph/RAG repositories are typically organized: ingestion, indexing, and retrieval are kept as separate concerns from the agent/graph layer, prompts are versioned as data (YAML) rather than hardcoded strings, and the API/UI are thin clients over a single compiled graph object rather than containing any pipeline logic themselves.
+## 7. Staged build roadmap
 
-## 7. Build roadmap
+The project is organized into the six execution modules in [docs/EXECUTION_PLAN.md](docs/EXECUTION_PLAN.md):
 
-Build in this order — each phase produces something runnable, and each one introduces exactly one new RAG concept on top of a working baseline, rather than trying to build the full graph at once.
+1. Advanced Retrieval Engine — baseline, benchmark, metadata, hybrid search, reranking, and evaluated table/multi-hop techniques.
+2. Multi-Provider AI Gateway — provider contract, model routing, streaming, fallback, and usage/cost tracking.
+3. Controlled Agent Runtime — bounded research workflows, tool permissions, state, and recovery.
+4. Enterprise Backend — organizations, users, RBAC, tenant isolation, quotas, and audit logs.
+5. AI Observability — request traces, retrieval/model latency, usage, failures, and quality views.
+6. Production Infrastructure — containers, CI/CD, deployment, background work, and measured load behavior.
 
-**Phase 0 — Environment.** `docker compose up`, pull the Ollama models, confirm Qdrant is reachable.
+Each module has acceptance evidence. Build order is deliberate: retrieval measurement comes before expanding workflow complexity; tenant controls come before real customer data; infrastructure choices follow operational needs.
 
-**Phase 1 — Ingestion.** Implement `loaders.py`, `chunkers.py` (prose first, table-aware second), `metadata_extractor.py`, and `pipeline.py` against two or three real 10-Ks. Verify chunks look right before building anything else — bad chunking poisons every later stage.
+## 8. Product and quality requirements
 
-**Phase 2 — Naive RAG baseline.** Single retrieval (vector-only) → single generation, no LangGraph yet. This is your quality floor and the thing every later improvement should beat on the eval set.
+The product promise, user needs, success measures, risk controls, and scope boundaries are specified in [docs/PRODUCT_REQUIREMENTS.md](docs/PRODUCT_REQUIREMENTS.md). The architecture and trust boundaries are specified in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). These requirements supersede earlier fixed latency targets and blanket local-only claims: deployment configuration determines what data leaves the local boundary, and performance targets will be set after measurement.
 
-**Phase 3 — Hybrid search + reranking.** Add BM25, fuse with RRF, add the cross-encoder reranker. Re-run the eval set and confirm `context_precision`/`context_recall` improve.
-
-**Phase 4 — LangGraph skeleton.** Wire up the state schema, the router and rewriter agents, and a basic linear graph (no correction loops yet) so you have agent orchestration working end to end.
-
-**Phase 5 — Corrective RAG.** Add the relevance grader and the web-search fallback branch.
-
-**Phase 6 — Self-RAG.** Add the hallucination grader and answer grader, with the bounded retry loop back to the rewriter.
-
-**Phase 7 — Agentic tool use.** Add the financial-calculator tool and wire tool-calling into the generator agent.
-
-**Phase 8 — Guardrails.** Input and output guardrail agents.
-
-**Phase 9 — Evaluation harness.** Build out `data/golden_eval_set.jsonl` properly (20–30 real question/answer/source triples) and run RAGAS after every subsequent change.
-
-**Phase 10 — API, UI, packaging.** FastAPI route, Streamlit UI, README polish.
-
-## 8. Non-functional requirements for the system as a whole
-
-Data never leaves local infrastructure — no filing content, transcript content, or user query is sent to any non-local API except the explicit web-search fallback tool, which itself should only ever receive the rewritten search query, not raw document content. Every numeric claim in a final answer must be traceable to a specific cited chunk; the citation formatter should make it structurally impossible to emit a number without a source. The self-correction loop must be provably bounded (max retries enforced in every loop-back edge) so the system never hangs. Target end-to-end latency for a single-hop query should be a few seconds on consumer hardware (the multi-hop and self-correction paths will be slower — that's an acceptable, explicit tradeoff for higher confidence answers, and should be surfaced to the user, e.g. a "verifying..." state). The system should explicitly decline to give investment advice or recommendations rather than silently answering a reframed, safer version of the question.
+The six module plans and acceptance evidence live in [docs/EXECUTION_PLAN.md](docs/EXECUTION_PLAN.md). The original RAG concepts in this blueprint are design options to evaluate against the benchmark, not a mandate to ship every technique or use an LLM grader as proof of correctness.

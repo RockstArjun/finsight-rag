@@ -1,6 +1,8 @@
 # FinSight AI — Agent Specifications
 
-This document specifies every node in the LangGraph pipeline: 8 LLM-reasoning agents plus 4 deterministic utility/tool nodes, for a total of 12 nodes in the graph. Read this alongside `src/finsight/graph/state.py` in the scaffold — every "reads" / "writes" column below refers to keys on the shared `FinSightState`.
+> **Design specification only.** This document describes a proposed workflow, not the current implementation. The current-state assessment records which modules remain placeholders. We will revise this spec during Module 3 after Modules 1 and 2 establish evidence contracts and provider interfaces. Avoid interpreting the proposed agent count or graph as an implementation requirement.
+
+This document specifies a candidate LangGraph workflow: reasoning steps plus deterministic tools and retrieval nodes. Read this alongside `src/finsight/graph/state.py`; every "reads" / "writes" column refers to keys on the proposed shared `FinSightState`.
 
 A note on terminology used throughout: an **agent** here means a node that makes an LLM call and produces a reasoning-based decision or output. A **tool/utility node** is deterministic code with no LLM call (retrieval, reranking, formatting). Both are LangGraph nodes; only the former are "agents" in the strict sense, which is why the answer to "how many agents do I need to build" is 8, not 12.
 
