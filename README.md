@@ -25,6 +25,7 @@ Each module has a problem statement, bounded scope, learning outcomes, and evide
 
 - [Business and product requirements](docs/PRODUCT_REQUIREMENTS.md)
 - [Execution plan and module acceptance criteria](docs/EXECUTION_PLAN.md)
+- [Module 1 detailed retrieval plan](docs/modules/MODULE_1_ADVANCED_RETRIEVAL.md)
 - [Current implementation assessment](docs/CURRENT_STATE.md)
 - [Industry landscape](docs/INDUSTRY_LANDSCAPE.md)
 - [Portfolio and public showcase plan](docs/PORTFOLIO_SHOWCASE_PLAN.md)
