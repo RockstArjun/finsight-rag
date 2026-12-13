@@ -1,19 +1,33 @@
-"""
-Sparse keyword index (BM25) built over the same chunks as the vector store.
-Critical for financial RAG because exact terms matter — ticker symbols,
-GAAP line-item names, dollar figures — and dense embeddings alone often miss
-exact-match lexical signals that BM25 catches reliably.
-"""
+"""Sparse BM25 index with a safe JSON snapshot and corpus identity manifest."""
 
-import pickle
+from __future__ import annotations
+
+import hashlib
+import json
+import os
 import re
+import tempfile
+from datetime import UTC, datetime
 from pathlib import Path
 
 from rank_bm25 import BM25Okapi
 
+from finsight.retrieval.filters import metadata_matches
+
+_FORMAT_VERSION = 1
+
+
 def tokenize(text: str) -> list[str]:
-    text = text.lower()
-    return re.findall(r"[a-z0-9]+", text)
+    return re.findall(r"[a-z0-9]+", text.lower())
+
+
+def _fingerprint(ids: list[str]) -> str:
+    digest = hashlib.sha256()
+    for chunk_id in sorted(ids):
+        digest.update(chunk_id.encode("utf-8"))
+        digest.update(b"\n")
+    return digest.hexdigest()
+
 
 class BM25Index:
     def __init__(self):
@@ -21,69 +35,142 @@ class BM25Index:
         self.chunk_ids: list[str] = []
         self.chunk_texts: list[str] = []
         self.chunk_metadata: list[dict] = []
+        self.manifest: dict = {}
 
-    def build(self, chunks: list[dict]) -> None:
-        self.chunk_ids = [c["chunk_id"] for c in chunks]
-        self.chunk_texts = [c["text"] for c in chunks]
-        self.chunk_metadata = [c["metadata"] for c in chunks]
+    @property
+    def id_fingerprint(self) -> str:
+        return _fingerprint(self.chunk_ids)
 
-        tokenized_corpus = [tokenize(text) for text in self.chunk_texts]
-        self.bm25 = BM25Okapi(tokenized_corpus)
+    def build(self, chunks: list[dict], collection_name: str | None = None) -> None:
+        ids = [str(chunk["chunk_id"]) for chunk in chunks]
+        if len(ids) != len(set(ids)):
+            raise ValueError("BM25 corpus contains duplicate chunk IDs")
+        if any(not chunk.get("text") for chunk in chunks):
+            raise ValueError("BM25 chunks must contain non-empty text")
+
+        self.chunk_ids = ids
+        self.chunk_texts = [str(chunk["text"]) for chunk in chunks]
+        self.chunk_metadata = [dict(chunk.get("metadata") or {}) for chunk in chunks]
+        tokenized = [tokenize(text) for text in self.chunk_texts]
+        self.bm25 = BM25Okapi(tokenized) if tokenized else None
+        self.manifest = {
+            "format_version": _FORMAT_VERSION,
+            "created_at": datetime.now(UTC).isoformat(),
+            "collection_name": collection_name,
+            "chunk_count": len(ids),
+            "unique_id_count": len(set(ids)),
+            "id_fingerprint": self.id_fingerprint,
+            "snapshot_id": (
+                f"{collection_name}:{self.id_fingerprint[:16]}" if collection_name else None
+            ),
+        }
 
     def search(self, query: str, k: int = 12, filters: dict | None = None) -> list[dict]:
-        if self.bm25 is None:
-            raise RuntimeError("BM25Index not built yet — call .build() or .load() first")
-
-        tokenized_query = tokenize(query)
-        scores = self.bm25.get_scores(tokenized_query)
-
-        if filters:
-            eligible_indices = [
-                i for i, meta in enumerate(self.chunk_metadata)
-                if all(meta.get(key) == value for key, value in filters.items())
-            ]
-        else:
-            eligible_indices = list(range(len(self.chunk_ids)))
-
-        ranked = sorted(eligible_indices, key=lambda i: scores[i], reverse=True)[:k]
-
+        if k <= 0 or not query.strip() or not self.chunk_ids or self.bm25 is None:
+            return []
+        scores = self.bm25.get_scores(tokenize(query))
+        eligible = [
+            i for i, metadata in enumerate(self.chunk_metadata)
+            if metadata_matches(metadata, filters or {})
+        ]
+        ranked = sorted(eligible, key=lambda i: (-float(scores[i]), self.chunk_ids[i]))
         return [
             {
                 "chunk_id": self.chunk_ids[i],
                 "text": self.chunk_texts[i],
                 "score": float(scores[i]),
-                "metadata": self.chunk_metadata[i],
+                "metadata": dict(self.chunk_metadata[i]),
             }
-            for i in ranked
+            for i in ranked[:k]
             if scores[i] > 0
         ]
 
-    def save(self, path: str) -> None:
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "wb") as f:
-            pickle.dump(
-                {
-                    "chunk_ids": self.chunk_ids,
-                    "chunk_texts": self.chunk_texts,
-                    "chunk_metadata": self.chunk_metadata,
-                    "bm25": self.bm25,
-                },
-                f,
-            )
+    def save(self, path: str, collection_name: str | None = None) -> dict:
+        if collection_name is not None:
+            self.manifest["collection_name"] = collection_name
+        self.manifest.update(
+            {
+                "format_version": _FORMAT_VERSION,
+                "chunk_count": len(self.chunk_ids),
+                "unique_id_count": len(set(self.chunk_ids)),
+                "id_fingerprint": self.id_fingerprint,
+            }
+        )
+        snapshot = {
+            "manifest": self.manifest,
+            "documents": [
+                {"chunk_id": chunk_id, "text": text, "metadata": metadata}
+                for chunk_id, text, metadata in zip(
+                    self.chunk_ids, self.chunk_texts, self.chunk_metadata
+                )
+            ],
+        }
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        # Readers must see either the previous complete snapshot or this one;
+        # never a partially written JSON file during a concurrent refresh.
+        fd, temporary_name = tempfile.mkstemp(
+            prefix=f".{target.name}.", suffix=".tmp", dir=target.parent
+        )
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as temporary:
+                json.dump(snapshot, temporary, ensure_ascii=False, separators=(",", ":"))
+                temporary.flush()
+                os.fsync(temporary.fileno())
+            os.replace(temporary_name, target)
+        except BaseException:
+            try:
+                os.unlink(temporary_name)
+            except FileNotFoundError:
+                pass
+            raise
+        return dict(self.manifest)
 
     def load(self, path: str) -> None:
-        with open(path, "rb") as f:
-            data = pickle.load(f)
-        self.chunk_ids = data["chunk_ids"]
-        self.chunk_texts = data["chunk_texts"]
-        self.chunk_metadata = data["chunk_metadata"]
-        self.bm25 = data["bm25"]
+        target = Path(path)
+        if target.suffix.lower() in {".pkl", ".pickle"}:
+            raise ValueError(
+                "legacy pickle loading is disabled; rebuild the trusted corpus as a JSON snapshot"
+            )
+        data = json.loads(target.read_text())
+        manifest = data.get("manifest", {})
+        if manifest.get("format_version") != _FORMAT_VERSION:
+            raise ValueError("unsupported BM25 snapshot format version")
+        documents = data.get("documents")
+        if not isinstance(documents, list):
+            raise TypeError("BM25 snapshot documents must be a list")
+        self.build(documents, collection_name=manifest.get("collection_name"))
+        expected = manifest.get("id_fingerprint")
+        if expected and expected != self.id_fingerprint:
+            raise ValueError("BM25 snapshot ID fingerprint does not match document records")
+        if manifest.get("chunk_count") != len(self.chunk_ids):
+            raise ValueError("BM25 snapshot chunk count does not match document records")
+        self.manifest = manifest
 
-def build_bm25_from_qdrant(qdrant_url: str, collection: str, save_path: str = "data/processed/bm25_index.pkl") -> BM25Index:
+    def validate_ids(self, dense_ids: list[str]) -> dict:
+        dense_set = set(map(str, dense_ids))
+        sparse_set = set(self.chunk_ids)
+        return {
+            "aligned": dense_set == sparse_set and len(dense_ids) == len(dense_set),
+            "dense_count": len(dense_ids),
+            "sparse_count": len(self.chunk_ids),
+            "dense_unique_count": len(dense_set),
+            "sparse_unique_count": len(sparse_set),
+            "dense_only_count": len(dense_set - sparse_set),
+            "sparse_only_count": len(sparse_set - dense_set),
+            "dense_id_fingerprint": _fingerprint(list(dense_set)),
+            "sparse_id_fingerprint": self.id_fingerprint,
+        }
+
+
+def build_bm25_from_qdrant(
+    qdrant_url: str,
+    collection: str,
+    save_path: str = "data/processed/bm25_index.json",
+) -> BM25Index:
     from qdrant_client import QdrantClient
 
     client = QdrantClient(url=qdrant_url)
-
     chunks = []
     offset = None
     while True:
@@ -94,15 +181,15 @@ def build_bm25_from_qdrant(qdrant_url: str, collection: str, save_path: str = "d
             with_payload=True,
             with_vectors=False,
         )
-        for p in points:
-            payload = dict(p.payload)
-            text = payload.pop("text")
-            chunks.append({"chunk_id": str(p.id), "text": text, "metadata": payload})
+        for point in points:
+            payload = dict(point.payload or {})
+            text = payload.pop("text", None)
+            if text:
+                chunks.append({"chunk_id": str(point.id), "text": text, "metadata": payload})
         if offset is None:
             break
 
     index = BM25Index()
-    index.build(chunks)
-    index.save(save_path)
-    print(f"Built BM25 index over {len(chunks)} chunks, saved to {save_path}")
+    index.build(chunks, collection_name=collection)
+    index.save(save_path, collection_name=collection)
     return index

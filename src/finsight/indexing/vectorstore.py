@@ -5,15 +5,26 @@ similarity search. Keep this the ONLY place that talks to Qdrant directly so
 retrieval code stays storage-agnostic.
 """
 
+from datetime import date
+
 from qdrant_client import QdrantClient
 from qdrant_client.models import (
+    DatetimeRange,
     Distance,
-    VectorParams,
-    PointStruct,
-    Filter,
     FieldCondition,
+    Filter,
+    MatchAny,
     MatchValue,
+    PointIdsList,
+    PointStruct,
+    Range,
+    VectorParams,
 )
+
+EMBEDDING_BATCH_SIZE = 32
+EMBEDDING_BATCH_TOKEN_BUDGET = 8_000
+QDRANT_UPSERT_BATCH_SIZE = 128
+
 
 class VectorStore:
     def __init__(self, url: str, collection: str, embedder, vector_dim: int = 1024):
@@ -41,15 +52,38 @@ class VectorStore:
         if not chunks:
             return 0
         texts = [c["text"] for c in chunks]
-        vectors = self.embedder.embed_documents(texts)
+        # Ollama's tokenizer and embedding endpoints can reject very large
+        # filings when submitted as a single request. Stage every vector in
+        # bounded batches before writing anything to Qdrant.
+        vectors = []
+        offset = 0
+        while offset < len(texts):
+            batch_end = offset
+            estimated_tokens = 0
+            while batch_end < len(texts) and batch_end - offset < EMBEDDING_BATCH_SIZE:
+                chunk_tokens = max(1, int(chunks[batch_end].get("token_count") or 500))
+                if (
+                    batch_end > offset
+                    and estimated_tokens + chunk_tokens > EMBEDDING_BATCH_TOKEN_BUDGET
+                ):
+                    break
+                estimated_tokens += chunk_tokens
+                batch_end += 1
+            vectors.extend(self.embedder.embed_documents(texts[offset:batch_end]))
+            offset = batch_end
+        if len(vectors) != len(chunks):
+            raise RuntimeError(
+                f"Expected {len(chunks)} embeddings, received {len(vectors)}; no points were written"
+            )
 
         points = []
         for chunk, vector in zip(chunks, vectors):
             payload = {
+                **chunk.get("metadata", {}),
                 "text": chunk["text"],
                 "chunk_type": chunk["chunk_type"],
                 "token_count": chunk["token_count"],
-                **chunk["metadata"],
+                "chunk_index": chunk.get("chunk_index"),
             }
             points.append(
                 PointStruct(
@@ -59,7 +93,11 @@ class VectorStore:
                 )
             )
 
-        self.client.upsert(collection_name=self.collection, points=points)
+        for offset in range(0, len(points), QDRANT_UPSERT_BATCH_SIZE):
+            self.client.upsert(
+                collection_name=self.collection,
+                points=points[offset : offset + QDRANT_UPSERT_BATCH_SIZE],
+            )
         return len(points)
 
     def similarity_search(self, query: str, k: int, filters: dict | None = None) -> list[dict]:
@@ -82,6 +120,7 @@ class VectorStore:
             }
             for point in results
         ]
+
     def count_by_source_file(self, source_file: str) -> int:
         """How many points already exist for this exact source file."""
         result = self.client.count(
@@ -102,14 +141,115 @@ class VectorStore:
         )
         return existing
 
+    def ids_by_source_file(self, source_file: str) -> list[str]:
+        ids = []
+        offset = None
+        while True:
+            points, offset = self.client.scroll(
+                collection_name=self.collection,
+                scroll_filter=self._build_filter({"source_file": source_file}),
+                limit=512,
+                offset=offset,
+                with_payload=False,
+                with_vectors=False,
+            )
+            ids.extend(str(point.id) for point in points)
+            if offset is None:
+                return ids
+
+    def delete_ids(self, chunk_ids: list[str]) -> int:
+        if not chunk_ids:
+            return 0
+        self.client.delete(
+            collection_name=self.collection,
+            points_selector=PointIdsList(points=chunk_ids),
+        )
+        return len(chunk_ids)
+
+    def all_ids(self) -> list[str]:
+        ids = []
+        offset = None
+        while True:
+            points, offset = self.client.scroll(
+                collection_name=self.collection,
+                limit=512,
+                offset=offset,
+                with_payload=False,
+                with_vectors=False,
+            )
+            ids.extend(str(point.id) for point in points)
+            if offset is None:
+                return ids
+
+    def expand_parent_context(self, results: list[dict], window: int = 1) -> list[dict]:
+        """Attach neighboring child chunks from the same logical section parent."""
+        if window < 1 or not results:
+            return results
+        parent_cache: dict[str, list[dict]] = {}
+        expanded = []
+        for result in results:
+            item = dict(result)
+            metadata = item.get("metadata", {})
+            parent_id = metadata.get("parent_id")
+            if not parent_id or metadata.get("chunk_index") is None:
+                item["context_chunks"] = []
+                expanded.append(item)
+                continue
+            if parent_id not in parent_cache:
+                points, _ = self.client.scroll(
+                    collection_name=self.collection,
+                    scroll_filter=self._build_filter({"parent_id": parent_id}),
+                    limit=256,
+                    with_payload=True,
+                    with_vectors=False,
+                )
+                parent_cache[parent_id] = sorted(
+                    [
+                        {
+                            "chunk_id": str(point.id),
+                            "text": (point.payload or {}).get("text", ""),
+                            "metadata": {
+                                key: value
+                                for key, value in (point.payload or {}).items()
+                                if key != "text"
+                            },
+                        }
+                        for point in points
+                    ],
+                    key=lambda child: child["metadata"].get("chunk_index", -1),
+                )
+            siblings = parent_cache[parent_id]
+            index = next(
+                (i for i, child in enumerate(siblings) if child["chunk_id"] == item["chunk_id"]),
+                None,
+            )
+            if index is None:
+                item["context_chunks"] = []
+            else:
+                start, end = max(0, index - window), min(len(siblings), index + window + 1)
+                item["context_chunks"] = [
+                    child for i, child in enumerate(siblings[start:end], start=start) if i != index
+                ]
+            expanded.append(item)
+        return expanded
+
     def count(self) -> int:
         return self.client.count(collection_name=self.collection).count
 
     @staticmethod
     def _build_filter(filters: dict) -> Filter:
-        conditions = [
-            FieldCondition(key=key, match=MatchValue(value=value))
-            for key, value in filters.items()
-        ]
+        conditions = []
+        for key, value in filters.items():
+            if isinstance(value, dict):
+                if key == "filing_date":
+                    range_values = {
+                        bound: date.fromisoformat(str(raw)) for bound, raw in value.items()
+                    }
+                    conditions.append(FieldCondition(key=key, range=DatetimeRange(**range_values)))
+                else:
+                    conditions.append(FieldCondition(key=key, range=Range(**value)))
+            elif isinstance(value, (list, tuple, set)):
+                conditions.append(FieldCondition(key=key, match=MatchAny(any=list(value))))
+            else:
+                conditions.append(FieldCondition(key=key, match=MatchValue(value=value)))
         return Filter(must=conditions)
-    

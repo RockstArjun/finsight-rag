@@ -1,42 +1,144 @@
-"""
-Combines dense (Qdrant) and sparse (BM25) retrieval results via Reciprocal
-Rank Fusion (RRF), then applies metadata filters resolved by the query
-analysis agent (ticker, fiscal_year range, doc_type, section).
+"""Deterministic dense, sparse, hybrid, and reranked retrieval."""
 
-This is a deterministic utility node in the LangGraph, not an LLM agent —
-it has no reasoning step, just retrieval + fusion logic.
-"""
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from finsight.retrieval.entity_extraction import decompose_query, extract_query_entities
+from finsight.retrieval.filters import build_filters
 
 
 class HybridRetriever:
     def __init__(self, vector_store, bm25_index, top_k: int = 12, rrf_k: int = 60):
+        if top_k < 1 or rrf_k < 1:
+            raise ValueError("top_k and rrf_k must be positive")
         self.vector_store = vector_store
         self.bm25_index = bm25_index
         self.top_k = top_k
         self.rrf_k = rrf_k
 
-    def retrieve(self, query: str, filters: dict | None = None) -> list[dict]:
-        dense_results = self.vector_store.similarity_search(query, k=self.top_k, filters=filters)
-        sparse_results = self.bm25_index.search(query, k=self.top_k, filters=filters)
+    def retrieve(
+        self,
+        query: str,
+        filters: dict | None = None,
+        mode: str = "hybrid",
+        candidate_k: int | None = None,
+        reranker=None,
+        context_expander: Callable[[list[dict]], list[dict]] | None = None,
+    ) -> list[dict]:
+        if not query or not query.strip():
+            return []
+        mode = {"bm25": "sparse", "hybrid_reranked": "reranked"}.get(mode, mode)
+        if mode not in {"dense", "sparse", "hybrid", "reranked"}:
+            raise ValueError(f"unsupported retrieval mode: {mode}")
+        candidate_k = candidate_k or self.top_k
+        if candidate_k < 1:
+            raise ValueError("candidate_k must be positive")
 
-        fused = self._reciprocal_rank_fusion([dense_results, sparse_results])
-        return fused[: self.top_k]
+        # Keep an explicit user filter authoritative while adding deterministic
+        # entity/period constraints inferred from the query. Comparisons are
+        # searched as separately scoped subqueries and merged by best rank.
+        inferred = extract_query_entities(query)
+        effective_filters = build_filters({**inferred, **(filters or {})})
+        subqueries = decompose_query(query, effective_filters)
+        if len(subqueries) > 1:
+            merged: dict[str, dict] = {}
+            ranked_subquery_ids: list[list[str]] = []
+            for subquery in subqueries:
+                part = self.retrieve(
+                    subquery["query"],
+                    filters=subquery["filters"],
+                    mode=mode,
+                    candidate_k=candidate_k,
+                    reranker=reranker,
+                    context_expander=None,
+                )
+                ranked_ids = []
+                for item in part:
+                    chunk_id = str(item["chunk_id"])
+                    ranked_ids.append(chunk_id)
+                    previous = merged.get(chunk_id)
+                    if previous is None or float(
+                        item.get("fused_score", item.get("score", 0))
+                    ) > float(previous.get("fused_score", previous.get("score", 0))):
+                        merged[chunk_id] = {**item, "matched_filters": subquery["filters"]}
+                ranked_subquery_ids.append(ranked_ids)
+
+            # Comparisons need evidence for each scope. Interleave each
+            # independently ranked result list so one issuer/period cannot
+            # consume the entire top-k solely due to score scale differences.
+            ordered_ids = []
+            seen_ids = set()
+            for rank in range(max(map(len, ranked_subquery_ids), default=0)):
+                for ranked_ids in ranked_subquery_ids:
+                    if rank >= len(ranked_ids):
+                        continue
+                    chunk_id = ranked_ids[rank]
+                    if chunk_id not in seen_ids:
+                        seen_ids.add(chunk_id)
+                        ordered_ids.append(chunk_id)
+                    if len(ordered_ids) >= self.top_k:
+                        break
+                if len(ordered_ids) >= self.top_k:
+                    break
+            results = [merged[chunk_id] for chunk_id in ordered_ids]
+            return (
+                context_expander(results) if context_expander is not None and results else results
+            )
+        filters = effective_filters
+
+        if mode == "dense":
+            results = self._annotate(
+                self.vector_store.similarity_search(query, k=candidate_k, filters=filters), "dense"
+            )
+        elif mode == "sparse":
+            results = self._annotate(
+                self.bm25_index.search(query, k=candidate_k, filters=filters), "sparse"
+            )
+        else:
+            dense = self.vector_store.similarity_search(query, k=candidate_k, filters=filters)
+            sparse = self.bm25_index.search(query, k=candidate_k, filters=filters)
+            results = self._reciprocal_rank_fusion([dense, sparse])
+            if mode == "reranked":
+                if reranker is None:
+                    raise ValueError("reranker is required for reranked mode")
+                results = reranker.rerank(query, results)
+
+        results = results[: self.top_k]
+        if context_expander is not None and results:
+            results = context_expander(results)
+        return results
+
+    @staticmethod
+    def _annotate(ranked: list[dict], source: str) -> list[dict]:
+        return [
+            {
+                **dict(item),
+                f"{source}_rank": rank,
+                f"{source}_score": float(item.get("score", 0.0)),
+            }
+            for rank, item in enumerate(ranked, start=1)
+        ]
 
     def _reciprocal_rank_fusion(self, ranked_lists: list[list[dict]]) -> list[dict]:
         scores: dict[str, float] = {}
         chunk_lookup: dict[str, dict] = {}
+        component_ranks: dict[str, dict[str, int]] = {}
 
-        for ranked_list in ranked_lists:
-            for rank, item in enumerate(ranked_list):
-                chunk_id = item["chunk_id"]
-                scores[chunk_id] = scores.get(chunk_id, 0.0) + 1.0 / (self.rrf_k + rank + 1)
-                chunk_lookup[chunk_id] = item
+        for list_index, ranked_list in enumerate(ranked_lists):
+            source = "dense" if list_index == 0 else "sparse"
+            for rank, item in enumerate(ranked_list, start=1):
+                chunk_id = str(item["chunk_id"])
+                scores[chunk_id] = scores.get(chunk_id, 0.0) + 1.0 / (self.rrf_k + rank)
+                existing = chunk_lookup.setdefault(chunk_id, dict(item))
+                existing[f"{source}_score"] = float(item.get("score", 0.0))
+                component_ranks.setdefault(chunk_id, {})[f"{source}_rank"] = rank
 
-        sorted_ids = sorted(scores.keys(), key=lambda cid: scores[cid], reverse=True)
-
-        results = []
+        sorted_ids = sorted(scores, key=lambda chunk_id: (-scores[chunk_id], chunk_id))
+        fused = []
         for chunk_id in sorted_ids:
             item = dict(chunk_lookup[chunk_id])
+            item.update(component_ranks[chunk_id])
             item["fused_score"] = scores[chunk_id]
-            results.append(item)
-        return results
+            fused.append(item)
+        return fused

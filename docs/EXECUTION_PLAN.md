@@ -1,6 +1,6 @@
 # FinSight 2.0 — Execution Plan
 
-This is the working plan for six sequential learning modules. Each module begins with a focused spec and ends with reviewable evidence. Module 1 is the only active build milestone until its acceptance criteria are met; later modules remain planned.
+This is the working plan for six sequential learning modules. Each module begins with a focused spec and ends with reviewable evidence. Modules 1 and 2 have been implemented; Module 3 is the next planned milestone. See each module guide for implementation details and verification evidence.
 
 ## Delivery rules
 
@@ -67,7 +67,7 @@ Do not introduce a technology because it appears in the target architecture. Cho
 ### Acceptance evidence
 
 - Contract tests run against provider fakes; live smoke tests are opt-in and require credentials.
-- Failure-injection scenario shows primary timeout, fallback attempt, final outcome, attempts, usage, and elapsed time.
+- Failure-injection scenarios cover safe retry/fallback, uncertain timeout without automatic replay, final outcome, attempts, usage, and elapsed time.
 - Streaming and cancellation behavior is demonstrated.
 - Provider cost/usage fields distinguish reported usage from estimates and unavailable values.
 
@@ -154,7 +154,7 @@ Do not introduce a technology because it appears in the target architecture. Cho
 | Order | Module | Gate to proceed |
 |---:|---|---|
 | 1 | Advanced Retrieval Engine | Reproducible benchmark, source metadata, and error analysis |
-| 2 | Multi-Provider AI Gateway | Provider contract and observable fallback failure scenario |
+| 2 | Multi-Provider AI Gateway | Provider contract, bounded recovery semantics, and streaming evidence |
 | 3 | Controlled Agent Runtime | Bounded workflows and permission/failure tests |
 | 4 | Enterprise Backend | Tenant isolation and RBAC evidence |
 | 5 | AI Observability | End-to-end traces and reconciled dashboard metrics |

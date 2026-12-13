@@ -100,15 +100,44 @@ def test_prose_chunks_do_not_cross_section_boundaries_or_overlap_sections():
     )
 
 
-def test_oversized_prose_element_is_preserved_with_its_own_section():
+def test_oversized_prose_element_is_split_without_losing_text_or_section():
     text = " ".join(["financial"] * 40)
     chunks = ProseChunker(max_tokens=5, overlap_tokens=1).split(
         [raw("Short introductory statement."), raw(text, section="Item 7 - MD&A")]
     )
 
-    oversized = next(chunk for chunk in chunks if chunk["metadata"]["section"] == "Item 7 - MD&A")
-    assert oversized["text"] == text
-    assert oversized["metadata"]["section"] == "Item 7 - MD&A"
+    parts = [chunk for chunk in chunks if chunk["metadata"]["section"] == "Item 7 - MD&A"]
+    assert len(parts) > 1
+    assert "".join(chunk["text"] for chunk in parts) == text
+    assert all(chunk["token_count"] <= 5 for chunk in parts)
+    assert all(chunk["metadata"]["oversized_element_parts"] == len(parts) for chunk in parts)
+
+
+def test_large_markdown_table_splits_on_rows_and_repeats_column_header(monkeypatch):
+    from finsight.ingestion.chunkers import TableChunker
+
+    chunker = TableChunker()
+    chunker.MAX_TABLE_TOKENS = 24
+    table = "\n".join(
+        ["| Metric | 2024 |", "| --- | --- |"]
+        + [f"| Revenue {index} | {index * 10} |" for index in range(12)]
+    )
+    doc = RawDocument(
+        text=table,
+        element_type="table",
+        metadata={"ticker": "AAPL", "section": "Item 8"},
+    )
+
+    chunks = chunker.split([doc])
+
+    assert len(chunks) > 1
+    assert all(
+        chunk["text"].splitlines()[:2] == ["| Metric | 2024 |", "| --- | --- |"] for chunk in chunks
+    )
+    assert all(chunk["metadata"]["table_parts"] == len(chunks) for chunk in chunks)
+    assert [row for chunk in chunks for row in chunk["text"].splitlines()[2:]] == [
+        f"| Revenue {index} | {index * 10} |" for index in range(12)
+    ]
 
 
 def test_empty_or_non_prose_input_returns_no_prose_chunks():
@@ -119,7 +148,11 @@ def test_empty_or_non_prose_input_returns_no_prose_chunks():
 
 
 def test_table_chunk_ids_are_stable_and_source_specific():
-    docs = [raw("  Revenue   |   100  \n\n", kind="table")]
+    table = raw("  Revenue   |   100  \n\n", kind="table")
+    table.metadata["table_html"] = (
+        "<table><tr><th>Metric</th><th>FY24</th></tr><tr><td>Revenue</td><td>100</td></tr></table>"
+    )
+    docs = [table]
 
     first = TableChunker().split(docs)[0]
     second = TableChunker().split(docs)[0]
@@ -129,9 +162,18 @@ def test_table_chunk_ids_are_stable_and_source_specific():
 
     assert first["chunk_id"] == second["chunk_id"]
     assert first["chunk_id"] != other_source["chunk_id"]
-    assert first["text"] == "Revenue | 100"
-    assert first["metadata"] == docs[0].metadata
+    assert first["text"] == "| Metric | FY24 |\n| --- | --- |\n| Revenue | 100 |"
+    assert first["metadata"]["source_file"] == docs[0].metadata["source_file"]
+    assert first["metadata"]["chunker_version"]
+    assert "table_html" not in first["metadata"]
     assert first["metadata"] is not docs[0].metadata
+
+
+def test_table_falls_back_to_text_and_records_extraction_warning():
+    chunk = TableChunker().split([raw("Revenue | 100", kind="table")])[0]
+
+    assert chunk["text"] == "Revenue | 100"
+    assert "structured table HTML unavailable" in chunk["metadata"]["extraction_warning"]
 
 
 def test_table_chunk_id_changes_when_cleaned_content_changes():

@@ -1,13 +1,12 @@
-import os
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from langchain_ollama import ChatOllama
-from langchain_core.messages import SystemMessage, HumanMessage
+from langchain_core.messages import HumanMessage, SystemMessage
 
 from finsight.ingestion.pipeline import build_vectorstore
+from finsight.llm.compat import create_chat_model
 
 SYSTEM_PROMPT = """You are a financial research assistant. Answer the user's \
 question using ONLY the context provided below. Every factual claim and \
@@ -59,11 +58,7 @@ def run_naive_rag(question: str, k: int = 5, vector_store=None) -> dict:
 
     context = format_context(retrieved)
 
-    llm = ChatOllama(
-        model=os.getenv("GENERATION_MODEL", "gemma4:12b-mlx"),
-        base_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434"),
-        temperature=0,
-    )
+    llm = create_chat_model(temperature=0)
 
     messages = [
         SystemMessage(content=SYSTEM_PROMPT),
@@ -92,7 +87,9 @@ def ask(question: str, k: int = 5) -> None:
     print(f"\n📄 Retrieved {len(result['retrieved_chunks'])} chunks:")
     for i, r in enumerate(result["retrieved_chunks"], 1):
         meta = r["metadata"]
-        print(f"  [{i}] score={r['score']:.3f}  {meta.get('ticker')} {meta.get('doc_type')} {meta.get('filing_date')}  ({r['text'][:60]}...)")
+        print(
+            f"  [{i}] score={r['score']:.3f}  {meta.get('ticker')} {meta.get('doc_type')} {meta.get('filing_date')}  ({r['text'][:60]}...)"
+        )
 
     print("\n🤖 Generated answer:\n")
     print("=" * 60)
