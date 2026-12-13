@@ -1,0 +1,30 @@
+ai:
+  default_provider: ollama
+  providers:
+    ollama:
+      model: gemma4:12b-mlx
+      base_url: http://localhost:11434
+      timeout_seconds: 60
+    # Set enabled true and provide a model to opt into a cloud provider.
+    openai:
+      enabled: false
+      model: ""
+      api_key_env: OPENAI_API_KEY
+    anthropic:
+      enabled: false
+      model: ""
+      api_key_env: ANTHROPIC_API_KEY
+    gemini:
+      enabled: false
+      model: ""
+      api_key_env: GOOGLE_API_KEY
+  policy:
+    max_attempts: 1
+    fallback: null
+
+ollama:
+  generation_model: gemma4:12b-mlx
+  embedding_model: bge-m3
+reranker:
+  model: BAAI/bge-reranker-v2-m3
+  device: cpu

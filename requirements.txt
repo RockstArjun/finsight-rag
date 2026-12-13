@@ -25,6 +25,7 @@ ragas>=0.2.0
 pandas>=2.2.0
 
 # tooling
+pyyaml>=6.0              # provider/model and pricing configuration
 sentence-transformers>=3.0.0   # cross-encoder reranker
 tavily-python>=0.5.0           # web search fallback tool
 python-dotenv>=1.0.0

@@ -1,0 +1,18 @@
+# Versioned reference rates for text-token standard API usage. Verify before use;
+# provider prices, tiers, caching, region, and discounts can change the actual bill.
+version: "reference-rates-2026-12-13-v1"
+effective_date: "2026-12-13"
+currency: USD
+models:
+  openai/gpt-6-luna:
+    input_per_million: 0.10
+    output_per_million: 0.50
+    source: https://developers.openai.com/api/docs/pricing
+  anthropic/claude-sonnet-5:
+    input_per_million: 2.00
+    output_per_million: 10.00
+    source: https://www.anthropic.com/news/claude-sonnet-5
+  gemini/gemini-3.8-flash:
+    input_per_million: 0.75
+    output_per_million: 3.75
+    source: https://ai.google.dev/gemini-api/docs/pricing

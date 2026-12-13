@@ -106,6 +106,10 @@ Do not use a fiscal year string alone as the period identity. Preserve exact fil
 - Secrets belong in environment/secret stores, never source, prompts, logs, or serialized traces.
 - Raw prompts, source text, and outputs require a deliberate retention policy and redaction plan before hosted deployment.
 
+## Implemented provider boundary (Module 2)
+
+The chat gateway is implemented in `src/finsight/llm/`. Current Ollama generation scripts call its LangChain-compatible wrapper; embeddings remain separate under `src/finsight/indexing/embeddings.py`. Provider SDKs are imported only when selected. OpenAI, Anthropic, and Gemini credentials are read from the configured environment variable and are never stored in YAML. Gateway logs record safe provider/model/attempt/timing metadata and omit prompt, completion, credential, and raw SDK error text. See the Module 2 guide for retry, streaming, pricing, and integration limitations.
+
 ## Architecture quality attributes
 
 1. Reproducible evaluation and retrieval configuration.

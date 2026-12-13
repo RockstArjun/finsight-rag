@@ -1,3 +1,13 @@
+ai:
+  default_provider: ollama
+  providers:
+    ollama:
+      model: gemma4:12b-mlx
+      base_url: http://localhost:11434
+      timeout_seconds: 60
+  policy:
+    max_attempts: 1
+    fallback: null
 ollama:
   generation_model: gemma4:12b-mlx
   embedding_model: bge-m3

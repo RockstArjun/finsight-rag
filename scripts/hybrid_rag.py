@@ -16,14 +16,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from langchain_ollama import ChatOllama
-from langchain_core.messages import SystemMessage, HumanMessage
+from langchain_core.messages import HumanMessage, SystemMessage
 
-from finsight.ingestion.pipeline import build_vectorstore
 from finsight.indexing.bm25_index import BM25Index
+from finsight.ingestion.pipeline import build_vectorstore
+from finsight.llm.compat import create_chat_model
+from finsight.retrieval.entity_extraction import extract_tickers
 from finsight.retrieval.hybrid_retriever import HybridRetriever
 from finsight.retrieval.reranker import Reranker
-from finsight.retrieval.entity_extraction import extract_tickers
 
 SYSTEM_PROMPT = """You are a financial research assistant. Answer the user's \
 question using ONLY the context provided below. Every factual claim and \
@@ -57,7 +57,7 @@ def get_retrieval_stack():
     if _hybrid_retriever is None:
         vector_store = build_vectorstore()
         bm25 = BM25Index()
-        bm25.load("data/processed/bm25_index.pkl")
+        bm25.load(os.getenv("BM25_INDEX_PATH", "data/processed/bm25_index.json"))
         _hybrid_retriever = HybridRetriever(vector_store, bm25, top_k=12)
 
     if _reranker is None:
@@ -92,11 +92,7 @@ def run_hybrid_rag(question: str) -> dict:
 
     context = format_context(reranked)
 
-    llm = ChatOllama(
-        model=os.getenv("GENERATION_MODEL", "gemma4:12b-mlx"),
-        base_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434"),
-        temperature=0,
-    )
+    llm = create_chat_model(temperature=0)
     messages = [
         SystemMessage(content=SYSTEM_PROMPT),
         HumanMessage(content=USER_TEMPLATE.format(context=context, question=question)),
@@ -120,5 +116,7 @@ if __name__ == "__main__":
     print(f"📄 Retrieved {len(result['retrieved_chunks'])} chunks (hybrid + reranked):")
     for i, r in enumerate(result["retrieved_chunks"], 1):
         m = r["metadata"]
-        print(f"  [{i}] rerank_score={r['rerank_score']:.3f}  {m.get('ticker')} {m.get('doc_type')} {m.get('filing_date')}")
+        print(
+            f"  [{i}] rerank_score={r['rerank_score']:.3f}  {m.get('ticker')} {m.get('doc_type')} {m.get('filing_date')}"
+        )
     print(f"\n🤖 Answer:\n{result['answer']}")

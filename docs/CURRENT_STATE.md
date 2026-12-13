@@ -1,6 +1,11 @@
 # Current Repository Assessment
 
-This document separates implemented components from intended design. It is a code-reading assessment, not a complete runtime audit.
+This document separates implemented components from intended design. It is a code-reading assessment, not a complete runtime audit. The detailed findings below predate the Module 1 and Module 2 implementation work; use the linked module guides for the current scoped status and verification results.
+
+## Recent module status
+
+- **Module 1 — Advanced Retrieval:** implemented; see [module guide](modules/MODULE_1_ADVANCED_RETRIEVAL.md) for its tested scope and limitations.
+- **Module 2 — Multi-Provider AI Gateway:** implemented; Ollama is the local default, with optional OpenAI, Anthropic, and Gemini adapters. See [module guide](modules/MODULE_2_MULTI_PROVIDER_GATEWAY.md).
 
 ## Present in the repository
 
@@ -41,7 +46,7 @@ At the time this assessment was written, retrieval/evaluation scripts and source
 | API | Partial; endpoint contains placeholder |
 | Citation validation | Planned; formatter contains placeholder |
 | Evaluation | Partial; small dataset, metric runner incomplete |
-| Multi-provider gateway | Planned |
+| Multi-provider gateway | Implemented and tested within Module 2 scope; cloud live calls remain opt-in |
 | Multi-tenant security | Planned |
 | Observability | Planned/partial; metrics stub exists |
 | Production deployment | Planned; local Qdrant Compose only |
