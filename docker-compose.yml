@@ -1,62 +1,68 @@
-# docker-compose.yml
-
-version: "3.9"
-# ↑ Tells Docker Compose which syntax version to use.
-#   3.9 is stable and supported on all recent Docker Desktop versions.
-
 services:
   qdrant:
-  # ↑ "services" is the list of containers you want Docker to run.
-  #   We only have one: qdrant. Ollama is already running natively — no entry needed.
-
-    image: qdrant/qdrant:latest
-    # ↑ Which Docker image to download and run.
-    #   "qdrant/qdrant" is the official image from Docker Hub.
-    #   ":latest" means always use the newest stable release.
-    #   First time you run this, Docker downloads it automatically.
-
+    image: qdrant/qdrant:v1.18.2
     container_name: finsight-qdrant
-    # ↑ Without this, Docker auto-generates a random name like "finsight-rag-qdrant-1".
-    #   Setting it explicitly means every command you type uses this predictable name:
-    #   docker logs finsight-qdrant
-    #   docker stop finsight-qdrant
-    #   No guessing.
-
     ports:
-      - "6333:6333"
-      # ↑ Format is "YOUR_MAC_PORT:CONTAINER_PORT".
-      #   Qdrant inside Docker listens on port 6333.
-      #   This line punches a hole so your Mac can reach it at localhost:6333.
-      #   This is also the Web UI port — open localhost:6333/dashboard in browser.
-
-      - "6334:6334"
-      # ↑ Qdrant's gRPC port. The Python qdrant-client library uses this
-      #   for bulk operations (upserting thousands of vectors during ingestion).
-      #   gRPC is faster than REST for high-volume writes.
-      #   You don't call this manually — the Python client uses it automatically.
-
+      - "127.0.0.1:6333:6333"
+      - "127.0.0.1:6334:6334"
     volumes:
       - ./data/qdrant_storage:/qdrant/storage
-      # ↑ This is the most important line. Without it, ALL your indexed data
-      #   (every chunk embedding you worked hours to ingest) disappears the
-      #   moment the container restarts.
-      #
-      #   Format is "YOUR_PATH:CONTAINER_PATH".
-      #
-      #   Left side  → ./data/qdrant_storage
-      #                A folder inside your project on the external SSD.
-      #                The "./" means "relative to where this docker-compose.yml sits."
-      #                So it resolves to: /Volumes/YourSSD/finsight-rag/data/qdrant_storage
-      #
-      #   Right side → /qdrant/storage
-      #                Where Qdrant stores everything inside the container.
-      #
-      #   Effect: Qdrant writes to the container path, but Docker
-      #   secretly redirects those writes to your SSD folder.
-      #   Container restarts? Data survives. SSD unplugged? Data survives there too.
-
     restart: unless-stopped
-    # ↑ What to do if the container crashes or your Mac reboots.
-    #   "unless-stopped" = automatically restart Qdrant every time,
-    #   UNLESS you deliberately stopped it yourself with "docker stop".
-    #   This means as long as Docker Desktop is running, Qdrant is running.
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: finsight-api
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-finsight_filings}
+      QDRANT_VECTOR_DIM: ${QDRANT_VECTOR_DIM:-1024}
+      BM25_INDEX_PATH: /app/data/processed/bm25_index.json
+      EVAL_DATASET_PATH: /app/data/evaluation/queries.jsonl
+      OLLAMA_BASE_URL: ${DOCKER_OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      HF_HOME: /home/app/.cache/huggingface
+      AI_DEFAULT_PROVIDER: ${AI_DEFAULT_PROVIDER:-ollama}
+    ports:
+      - "127.0.0.1:8001:8000"
+    volumes:
+      - ./data/processed:/app/data/processed:ro
+      - huggingface-cache:/home/app/.cache/huggingface
+    depends_on:
+      qdrant:
+        condition: service_started
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=5)"
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    container_name: finsight-web
+    ports:
+      - "127.0.0.1:5174:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  huggingface-cache:

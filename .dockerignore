@@ -1,0 +1,14 @@
+.git
+.env
+.venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.ruff_cache
+.DS_Store
+data/raw
+data/qdrant_storage
+data/processed
+web/node_modules
+web/dist
+web/coverage

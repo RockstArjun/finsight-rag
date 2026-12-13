@@ -43,6 +43,23 @@ The current tree is documented separately from the proposed target tree in [Arch
 
 Environment setup and run commands are being reconciled with the actual code as part of Module 1. The commands in older project notes may describe unfinished paths. Do not treat the application as production-ready or use real sensitive customer documents yet.
 
+## Run the full app locally with Docker
+
+Docker Compose runs the React frontend, FastAPI backend, and Qdrant locally. On macOS, Ollama can stay installed on the host; the API container reaches it through `host.docker.internal`. Keep Docker Desktop and Ollama running.
+
+```bash
+# Build the frontend and API images, then start all services
+docker compose up --build -d
+
+# Check service status and follow backend startup
+docker compose ps
+docker compose logs -f api
+```
+
+Open the Docker workbench at <http://localhost:5174>. The API docs are at <http://localhost:8001/docs>, and Qdrant's dashboard is at <http://localhost:6333/dashboard>. The Docker frontend and API use host ports 5174 and 8001 to avoid clashing with existing native development servers on ports 5173 and 8000. The containers publish ports only on your local machine. Stop the app with `docker compose down`; Qdrant data and downloaded reranker files are kept in persistent local volumes.
+
+The API uses the existing `finsight_filings` Qdrant collection and `data/processed/bm25_index.json` snapshot by default. Ensure those files and the Qdrant collection are available locally, and that Ollama has the embedding model named by `EMBEDDING_MODEL` (default: `bge-m3`). If Ollama uses a different host address, set `DOCKER_OLLAMA_BASE_URL` in `.env`. The first image build and first reranker use can take several minutes. For a clean clone, prepare the corpus and matching BM25 snapshot before starting the API.
+
 ## Guiding principles
 
 - Evidence before confident answers; abstain when sources are insufficient.

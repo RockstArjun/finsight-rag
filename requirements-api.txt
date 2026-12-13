@@ -1,0 +1,15 @@
+# Runtime dependencies for the FastAPI retrieval service in Docker.
+fastapi>=0.115.0
+uvicorn>=0.30.0
+pydantic>=2.8.0
+pydantic-settings>=2.4.0
+qdrant-client>=1.10.0
+rank-bm25>=0.2.2
+langchain-ollama>=0.2.0
+unstructured>=0.15.0
+sentence-transformers>=3.0.0
+tiktoken>=0.7.0
+pyyaml>=6.0
+python-dotenv>=1.0.0
+torch==2.7.1+cpu
+structlog>=24.4.0
