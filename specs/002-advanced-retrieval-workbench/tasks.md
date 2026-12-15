@@ -115,6 +115,15 @@
 - [x] T049 Bound embedding requests, split oversized prose/table chunks safely, and cover rollback/fallback behavior with regression tests
 - [x] T050 Interleave comparison subquery results so multi-issuer/period retrieval preserves evidence from each scope
 
+## Phase 8: End-to-end acceptance completion
+
+- [x] T051 [US4] Select the validated Module 1 v2 Qdrant collection and matching BM25 snapshot as the Docker default, with an explicit override for other local snapshots.
+- [x] T052 [US2] Add validated APIs for listing evaluation queries, retrieving review candidates, and atomically saving human-graded evidence qrels.
+- [x] T053 [US2] Add a single-flight evaluation job API with progress, bounded execution, snapshot identity, and persisted reports.
+- [x] T054 [US3] Build an evaluation review/run experience in the React workbench with candidate evidence, relevance grades, saved review state, run progress, report metrics, and failure states.
+- [x] T055 [US2/US3] Add service-faked API tests and frontend tests for judgment persistence, concurrent run rejection, and review/run UI states.
+- [x] T056 [FR-010] Add repeatable Python and TypeScript coverage commands with documented thresholds for the supported Module 1 and Module 2 code paths.
+
 ## Dependencies & Execution Order
 
 - T001-T006 are foundational. T007-T010 tests precede T011-T016 source/index changes.

@@ -1,6 +1,7 @@
 import json
 from typing import ClassVar
 
+from finsight.evaluation.runner import run_evaluation
 from scripts import run_eval
 
 
@@ -16,7 +17,7 @@ class FakeIndex:
 def test_runner_records_mode_results_metrics_and_timing(tmp_path, monkeypatch):
     dataset = tmp_path / "queries.jsonl"
     dataset.write_text(
-        json.dumps({"id": "q1", "question": "Find revenue", "qrels": {"e1": 2}}) + "\n"
+        json.dumps({"id": "q1", "question": "Find revenue", "qrels": {"e1": 2}, "judgment_status": "reviewed_evidence"}) + "\n"
     )
     output = tmp_path / "report.json"
     monkeypatch.setattr(run_eval, "get_stack", lambda: (FakeRetriever(), FakeIndex(), "fixture"))
@@ -79,3 +80,24 @@ def test_runner_reuses_one_reranker_instance_for_all_queries(tmp_path, monkeypat
     assert constructed == [10]
     assert len(retriever.rerankers) == 3
     assert all(reranker is retriever.rerankers[0] for reranker in retriever.rerankers)
+
+
+def test_shared_runner_requires_explicit_review_and_reports_progress():
+    progress = []
+    report = run_evaluation(
+        [
+            {"id": "reviewed", "question": "q", "qrels": {"e1": 2}, "judgment_status": "reviewed_evidence"},
+            {"id": "draft", "question": "q", "qrels": {"e1": 3}, "judgment_status": "in_progress"},
+        ],
+        FakeRetriever(),
+        FakeIndex(),
+        "fixture",
+        modes=["hybrid"],
+        candidate_k=8,
+        progress_callback=progress.append,
+    )
+
+    queries = report["runs"][0]["queries"]
+    assert queries[0]["metrics"]["recall@5"] == 1.0
+    assert queries[1]["metrics"]["recall@5"] is None
+    assert progress == [1, 1]

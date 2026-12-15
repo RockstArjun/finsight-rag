@@ -61,3 +61,76 @@ class EvaluationReport(BaseModel):
     metrics: dict[str, float | None]
     caveats: list[str]
     runs: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class EvaluationQuery(BaseModel):
+    id: str
+    question: str
+    category: str
+    filters: dict[str, Any]
+    judgment_status: str
+    qrel_count: int
+    draft_qrel_count: int
+    judged_evidence_count: int = 0
+    draft_judgment_count: int = 0
+    notes: str = ""
+
+
+class JudgmentRequest(BaseModel):
+    evidence_grades: dict[str, int] = Field(default_factory=dict, max_length=500)
+    complete: bool = False
+    notes: str = Field(default="", max_length=2000)
+
+
+class JudgmentResponse(BaseModel):
+    id: str
+    judgment_status: str
+    qrel_count: int
+    draft_qrel_count: int
+    judgment_updated_at: str
+
+
+class EvaluationRunRequest(BaseModel):
+    modes: list[Literal["dense", "sparse", "hybrid", "reranked"]] = Field(
+        default_factory=lambda: ["dense", "sparse", "hybrid", "reranked"], min_length=1, max_length=4
+    )
+    candidate_k: int = Field(default=24, ge=1, le=200)
+
+
+class EvaluationJobStatus(BaseModel):
+    job_id: str | None = None
+    status: Literal["idle", "queued", "running", "complete", "failed"]
+    started_at: str | None = None
+    completed_at: str | None = None
+    snapshot_id: str | None = None
+    modes: list[str] = Field(default_factory=list)
+    progress: dict[str, int] = Field(default_factory=lambda: {"completed": 0, "total": 0})
+    error: str | None = None
+
+
+class GatewayProvider(BaseModel):
+    provider_id: str
+    label: str
+    configured_model: str
+    models: list[str]
+    enabled: bool
+    ready: bool
+    status: str
+    credential_env: str | None = None
+
+
+class GatewayCatalog(BaseModel):
+    default_provider: str
+    fallback_provider: str | None = None
+    providers: list[GatewayProvider]
+
+
+class ResearchChatRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=4000)
+    provider_id: str = Field(min_length=1, max_length=30)
+    model_id: str = Field(min_length=1, max_length=200)
+    mode: Literal["dense", "sparse", "hybrid", "reranked"] = "hybrid"
+    filters: dict[str, Any] = Field(default_factory=dict)
+    top_k: int = Field(default=6, ge=1, le=12)
+    max_output_tokens: int = Field(default=800, ge=32, le=4096)
+    deadline_seconds: float = Field(default=120, ge=1, le=300)

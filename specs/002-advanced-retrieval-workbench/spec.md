@@ -196,6 +196,8 @@ As a maintainer, I can build and validate a new index snapshot before replacing 
 1. **Given** a source whose replacement fails, **When** ingestion stops, **Then** the previously indexed source remains queryable.
 2. **Given** a completed index build, **When** corpus validation runs, **Then** duplicate IDs, missing payload fields, and dense/sparse ID mismatch are reported and prevent promotion.
 3. **Given** an evaluation run, **When** it starts, **Then** one immutable corpus/index snapshot identifier is recorded for all retrieval modes.
+4. **Given** a seed query without evidence-level qrels, **When** a reviewer inspects the retrieved passages, **Then** they can assign graded relevance to exact evidence IDs and save their review without inventing labels.
+5. **Given** reviewed queries exist, **When** a maintainer starts evaluation from the workbench, **Then** the UI shows progress and the saved report for the selected corpus snapshot.
 
 ### Edge Cases
 
@@ -222,6 +224,9 @@ As a maintainer, I can build and validate a new index snapshot before replacing 
 - **FR-011**: The system MUST NOT claim benchmark relevance quality for queries without reviewed evidence judgments.
 - **FR-012**: Table extraction MUST preserve row/column labels and source context where the input table exposes structured HTML.
 - **FR-013**: The system MUST support parent-context expansion and multi-entity/period query decomposition while retaining original child evidence identity and filters.
+- **FR-014**: A reviewer MUST be able to inspect candidate evidence and save explicit graded judgments against stable evidence IDs; unreviewed queries MUST remain unjudged.
+- **FR-015**: The API and React workbench MUST expose evaluation query review, a bounded evaluation run, progress/status, and the resulting report.
+- **FR-016**: The Docker profile MUST use the validated metadata-rich corpus and its matching BM25 snapshot by default, with a documented override for another local collection.
 
 ### Key Entities
 
@@ -241,6 +246,8 @@ As a maintainer, I can build and validate a new index snapshot before replacing 
 - **SC-004**: Every eligible evaluation query has a structured per-query result with filters, snapshot, configuration, latency, and candidate IDs; unjudged queries are visibly excluded.
 - **SC-005**: A reviewer can use the React web client to run at least one search mode, filter by ticker/form, inspect evidence provenance, and view evaluation coverage and metrics.
 - **SC-006**: The React production build and Python unit suite pass; service-backed integration tests report their prerequisites and status.
+- **SC-007**: A reviewer can save a judgment from the UI and run evaluation without editing JSON files; tests prove those labels are the only labels counted in relevance metrics.
+- **SC-008**: The default Docker profile reports the v2 snapshot ID and aligned 11,712 dense/sparse evidence records.
 
 ## Assumptions
 

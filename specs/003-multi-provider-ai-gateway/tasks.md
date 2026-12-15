@@ -104,6 +104,15 @@
 - [X] T041 Verify existing module 1 API/retrieval tests remain unaffected and add any needed compatibility tests in `tests/`
 - [X] T042 Run formatting, static checks, and the full offline test suite; record exact results and optional Ollama smoke-test prerequisites in the module documentation
 
+## Phase 7: Research workbench integration
+
+- [x] T043 [US5] Add safe provider/model configuration and retrieval-grounded chat-stream API contracts and endpoints.
+- [x] T044 [US5] Keep per-request provider/model overrides isolated from shared gateway adapters and validate configured-provider/credential state.
+- [x] T045 [US5] Refactor React into app shell, shared API/types, and retrieval/evaluation/AI-gateway feature modules with consistent accessible components.
+- [x] T046 [US5] Build provider/model controls, retrieval options, streamed response rendering, evidence citations, usage/cost provenance, attempt details, cancellation, and error states.
+- [x] T047 [US5] Add offline API/stream contract tests and React component tests for gateway loading, success, errors, cancellation, and unsupported provider settings.
+- [x] T048 [US5] Add Module 2 coverage to the repeatable coverage gates and document local Ollama and optional cloud-provider setup.
+
 ## Dependencies and Execution Order
 
 - Foundation (T001–T005) blocks all stories.

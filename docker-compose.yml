@@ -19,9 +19,9 @@ services:
         required: false
     environment:
       QDRANT_URL: http://qdrant:6333
-      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-finsight_filings}
+      QDRANT_COLLECTION: ${DOCKER_QDRANT_COLLECTION:-finsight_filings_module1_v2}
       QDRANT_VECTOR_DIM: ${QDRANT_VECTOR_DIM:-1024}
-      BM25_INDEX_PATH: /app/data/processed/bm25_index.json
+      BM25_INDEX_PATH: /app/data/processed/bm25_index.module1-v2.json
       EVAL_DATASET_PATH: /app/data/evaluation/queries.jsonl
       OLLAMA_BASE_URL: ${DOCKER_OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
@@ -31,6 +31,7 @@ services:
       - "127.0.0.1:8001:8000"
     volumes:
       - ./data/processed:/app/data/processed:ro
+      - ./data/evaluation:/app/data/evaluation
       - huggingface-cache:/home/app/.cache/huggingface
     depends_on:
       qdrant:

@@ -1,3 +1,7 @@
+import asyncio
+
+import pytest
+
 from finsight.api import routes, services
 
 
@@ -44,3 +48,68 @@ def test_evaluation_status_is_explicitly_unjudged(monkeypatch):
     )
     result = routes.evaluation_status()
     assert result.quality_metrics_available is False
+
+
+def test_review_and_evaluation_routes_are_available(monkeypatch):
+    from finsight.api.schemas import EvaluationRunRequest, JudgmentRequest
+
+    monkeypatch.setattr(services, "evaluation_queries", lambda: [{
+        "id": "q1", "question": "Revenue?", "category": "table", "filters": {},
+        "judgment_status": "unreviewed", "qrel_count": 0, "draft_qrel_count": 0,
+    }])
+    monkeypatch.setattr(services, "evaluation_query_candidates", lambda *args: {
+        "status": "ok", "query": "Revenue?", "mode": "hybrid", "filters": {},
+        "results": [], "timings_ms": {"retrieval": 2}, "snapshot_id": "s1",
+    })
+    monkeypatch.setattr(services, "save_evaluation_judgments", lambda *args, **kwargs: {
+        "id": "q1", "judgment_status": "reviewed_evidence", "qrel_count": 1,
+        "draft_qrel_count": 1, "judgment_updated_at": "2026-12-15T00:00:00Z",
+    })
+    monkeypatch.setattr(services, "start_evaluation", lambda modes, depth: {
+        "job_id": "job-1", "status": "queued", "modes": modes,
+        "progress": {"completed": 0, "total": 0},
+    })
+    monkeypatch.setattr(services, "evaluation_job_status", lambda: {
+        "job_id": "job-1", "status": "running", "modes": ["hybrid"],
+        "progress": {"completed": 1, "total": 13},
+    })
+
+    assert routes.evaluation_queries()[0]["id"] == "q1"
+    assert routes.evaluation_query_candidates("q1")["snapshot_id"] == "s1"
+    judgment = routes.save_evaluation_judgments(
+        "q1", JudgmentRequest(evidence_grades={"e1": 3}, complete=True)
+    )
+    assert judgment["judgment_status"] == "reviewed_evidence"
+    job = routes.start_evaluation(EvaluationRunRequest(modes=["hybrid"]))
+    assert job["status"] == "queued"
+    assert routes.evaluation_job_status()["progress"] == {"completed": 1, "total": 13}
+
+
+def test_evaluation_run_rejects_duplicate_modes(monkeypatch):
+    from fastapi import HTTPException
+
+    from finsight.api.schemas import EvaluationRunRequest
+
+    with pytest.raises(HTTPException) as exc:
+        routes.start_evaluation(EvaluationRunRequest(modes=["hybrid", "hybrid"]))
+    assert exc.value.status_code == 422
+
+
+def test_gateway_stream_route_uses_event_stream_transport(monkeypatch):
+    from finsight.api.schemas import ResearchChatRequest
+
+    async def fake_stream(**_kwargs):
+        yield {"type": "text", "text": "chunk"}
+
+    monkeypatch.setattr(services, "stream_research_chat", fake_stream)
+    response = asyncio.run(routes.gateway_chat_stream(ResearchChatRequest(
+        query="revenue?", provider_id="ollama", model_id="qwen:latest",
+    )))
+    body = asyncio.run(collect_body(response.body_iterator))
+
+    assert response.media_type == "text/event-stream"
+    assert "data: {\"type\": \"text\", \"text\": \"chunk\"}" in body
+
+
+async def collect_body(iterator):
+    return "".join([chunk.decode() if isinstance(chunk, bytes) else chunk async for chunk in iterator])

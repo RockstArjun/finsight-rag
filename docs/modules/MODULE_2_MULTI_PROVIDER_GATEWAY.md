@@ -56,7 +56,7 @@ The live Ollama test is skipped unless `FINSIGHT_OLLAMA_SMOKE=1`. Cloud live tes
 ## Limitations and next learning steps
 
 - Current script callers use the synchronous LangChain-compatible `invoke` bridge; the normalized async gateway is available directly for future API streaming work.
-- The public API and React UI do not yet expose provider/model selection or streamed answers. Module 2 is the provider boundary, while UI wiring can be a later scoped feature.
+- The FastAPI gateway routes and React AI Gateway tab expose configured provider/model selection, retrieval-grounded streaming, provider fallback metadata, usage/cost fields, and safe errors. Tenant-aware provider secrets and user-level policy controls belong to later modules.
 - No cloud SDK calls have been made as part of local tests, and no live cloud credentials are required.
 - Pricing is configuration only and needs a maintainer to verify rates; there is no automatic pricing feed or estimated-token tokenizer.
 - Adapter contract tests exercise mocked SDK surfaces; run provider-specific, explicitly opted-in smoke checks before depending on a specific cloud account/model.
@@ -69,3 +69,9 @@ The live Ollama test is skipped unless `FINSIGHT_OLLAMA_SMOKE=1`. Cloud live tes
 4. **Failure policy**: retries, timeouts, and fallback have explicit limits and account for uncertain billing outcomes.
 5. **Async streams**: chunks are ordered events; once emitted, they cannot be replaced safely by a second provider's answer.
 6. **Usage provenance**: reported counts, estimates, and unavailable data are represented distinctly rather than guessed.
+
+## UI and API integration
+
+The **AI Gateway** tab calls `GET /api/v1/gateway/providers` for safe provider readiness/model metadata and `POST /api/v1/gateway/chat/stream` for server-sent events. The browser submits the prompt, retrieval mode, selected provider/model, and optional ticker. The API retrieves evidence before generation and includes source records with the stream. Credentials stay in API environment configuration. The Ollama provider forwards generation options during streaming.
+
+The frontend is organized by feature under `web/src/features/`, with app wiring, shared API types/client, and shared components in separate folders. Unit tests run with Vitest and React Testing Library; `npm run test:coverage` enforces configured global thresholds.

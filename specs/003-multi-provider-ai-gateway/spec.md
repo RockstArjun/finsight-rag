@@ -64,6 +64,18 @@ As a developer, I can inspect normalized token counts and a cost estimate when p
 2. **Given** usage is missing, **When** a request completes, **Then** unknown values remain unknown unless an explicitly configured estimator supplies an estimate.
 3. **Given** no matching price configuration exists, **When** cost is requested, **Then** cost is marked unavailable rather than presented as zero.
 
+### User Story 5 - Use the gateway from the research workbench (Priority: P1)
+
+As a researcher, I can choose a configured provider/model, ask a question over retrieved filing evidence, and watch the answer stream with citations and honest usage/cost metadata.
+
+**Independent Test**: API and React tests use fake retrieval and provider streams to cover success, unavailable providers, cancellation, citations, and unknown usage/cost without live credentials.
+
+**Acceptance Scenarios**:
+
+1. **Given** a configured provider and a query, **When** I start a research chat, **Then** the UI streams the answer and displays the exact retrieved evidence used as context.
+2. **Given** a provider emits terminal metadata, **When** the stream completes, **Then** the UI shows provider/model, token-usage provenance, cost provenance, and bounded attempt outcomes.
+3. **Given** Ollama or a cloud provider is unavailable, **When** a request fails, **Then** the UI shows a sanitized actionable error and keeps the retrieval workbench usable.
+
 ## Edge Cases
 
 - Provider emits an empty stream, malformed usage, or duplicate terminal event.
@@ -92,6 +104,9 @@ As a developer, I can inspect normalized token counts and a cost estimate when p
 - **FR-012**: System MUST provide sanitized typed errors for configuration, authentication, rate-limit, timeout, and provider failures.
 - **FR-013**: System MUST NOT log prompts, generated content, credentials, or provider exception text without sanitization.
 - **FR-014**: Existing retrieval, embedding, API, and UI behavior MUST remain compatible unless intentionally migrated in this feature.
+- **FR-015**: The API MUST expose safe provider/model configuration metadata without returning credential values.
+- **FR-016**: The React workbench MUST expose configured provider/model selection and stream a retrieval-grounded answer with its evidence, usage, cost, and attempt metadata.
+- **FR-017**: Streamed generation MUST preserve cancellation and fallback rules and MUST NOT log prompts, completions, or secrets.
 
 ### Key Entities
 
@@ -112,6 +127,7 @@ As a developer, I can inspect normalized token counts and a cost estimate when p
 - **SC-004**: Every successful response identifies the provider/model and explicitly represents usage provenance.
 - **SC-005**: Credential and prompt canary strings are absent from captured logs and sanitized errors.
 - **SC-006**: A reviewer can switch provider/model and run the documented example by changing configuration only.
+- **SC-007**: A reviewer can run the evidence-grounded streamed chat from React and inspect citations plus provider, model, usage/cost provenance, and safe errors.
 
 ## Assumptions
 

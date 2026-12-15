@@ -2,6 +2,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from threading import Lock
 
+import pytest
+
 from finsight.api import services
 
 
@@ -50,3 +52,23 @@ def test_reranker_model_initializes_once_without_sharing_request_top_k(monkeypat
     assert len(constructed) == 9  # one lazy model owner, then one request wrapper per caller
     assert [item.top_k for item in rerankers] == list(range(1, 9))
     assert all(item.model is model for item in rerankers)
+
+
+def test_evaluation_job_rejects_overlapping_runs(monkeypatch):
+    class DeferredExecutor:
+        def __init__(self):
+            self.submitted = []
+
+        def submit(self, function, *args):
+            self.submitted.append((function, args))
+
+    executor = DeferredExecutor()
+    monkeypatch.setattr(services, "_evaluation_job", {"job_id": None, "status": "idle", "progress": {}})
+    monkeypatch.setattr(services, "_evaluation_lock", Lock())
+    monkeypatch.setattr(services, "_evaluation_executor", executor)
+
+    first = services.start_evaluation(["hybrid"], 24)
+    assert first["status"] == "queued"
+    assert len(executor.submitted) == 1
+    with pytest.raises(RuntimeError, match="already in progress"):
+        services.start_evaluation(["dense"], 24)

@@ -7,11 +7,16 @@ data/raw/*
 data/qdrant_storage/
 data/processed/*
 data/evaluation/reports/
+data/evaluation/*.lock
 !data/raw/.gitkeep
 !data/processed/.gitkeep
 .venv/
 *.egg-info/
 .pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
 notebooks/.ipynb_checkpoints/
 .DS_Store
 **/.DS_Store

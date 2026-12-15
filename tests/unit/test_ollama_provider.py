@@ -1,3 +1,4 @@
+import asyncio
 from types import SimpleNamespace
 
 import pytest
@@ -49,3 +50,26 @@ def test_ollama_provider_sanitizes_raw_exception():
     with pytest.raises(ProviderError) as error:
         provider.complete(ChatRequest((ChatMessage("user", "question"),)))
     assert "secret prompt" not in str(error.value)
+
+
+def test_ollama_stream_disables_reasoning_and_preserves_generation_options():
+    class StreamingClient(FakeClient):
+        async def astream(self, messages, **kwargs):
+            self.sent = messages
+            self.kwargs = kwargs
+            yield SimpleNamespace(content="Ready")
+
+    client = StreamingClient()
+    provider = OllamaProvider(ProviderConfig("ollama", "qwen"), client)
+
+    async def collect():
+        return [
+            event
+            async for event in provider.stream(
+                ChatRequest((ChatMessage("user", "question"),), max_output_tokens=20)
+            )
+        ]
+
+    events = asyncio.run(collect())
+    assert [event.text for event in events if event.event_type == "text"] == ["Ready"]
+    assert client.kwargs == {"think": False, "options": {"num_predict": 20}}
