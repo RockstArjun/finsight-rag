@@ -28,6 +28,7 @@ Each module has a problem statement, bounded scope, learning outcomes, and evide
 - [Module 1 detailed retrieval plan](docs/modules/MODULE_1_ADVANCED_RETRIEVAL.md)
 - [Module 2 gateway plan and implementation](docs/modules/MODULE_2_MULTI_PROVIDER_GATEWAY.md)
 - [Current implementation assessment](docs/CURRENT_STATE.md)
+- [CI, pull request, and branch rules guide](docs/CI_AND_PULL_REQUESTS.md)
 - [Industry landscape](docs/INDUSTRY_LANDSCAPE.md)
 - [Portfolio and public showcase plan](docs/PORTFOLIO_SHOWCASE_PLAN.md)
 - [Target architecture and repository structure](docs/ARCHITECTURE.md)
