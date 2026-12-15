@@ -1,0 +1,144 @@
+export type RetrievalMode = 'dense' | 'sparse' | 'hybrid' | 'reranked'
+
+export type Filters = {
+  ticker?: string
+  doc_type?: string
+  fiscal_year?: number
+  fiscal_period?: string
+  section?: string
+  filing_date?: Record<string, string>
+}
+
+export type Evidence = {
+  chunk_id: string
+  text: string
+  score?: number
+  fused_score?: number
+  rerank_score?: number
+  dense_rank?: number
+  sparse_rank?: number
+  metadata: Record<string, unknown>
+  context_chunks?: { chunk_id: string; text: string; metadata: Record<string, unknown> }[]
+}
+
+export type SearchResponse = {
+  status: 'ok' | 'empty'
+  query: string
+  mode: RetrievalMode
+  filters: Filters
+  results: Evidence[]
+  timings_ms: Record<string, number>
+  snapshot_id?: string | null
+}
+
+export type Health = {
+  status: string
+  qdrant: string
+  collection: string
+  corpus_count?: number | null
+  bm25: string
+  snapshot_id?: string | null
+}
+
+export type Evaluation = {
+  dataset_version: string
+  query_count: number
+  judged_query_count: number
+  evidence_judgment_count: number
+  quality_metrics_available: boolean
+  message: string
+}
+
+export type EvaluationReport = {
+  status: string
+  metrics: Record<string, number | null>
+  runs: { mode: string; metrics: Record<string, number | null> }[]
+  coverage: Record<string, number>
+  caveats: string[]
+}
+
+export type EvaluationQuery = {
+  id: string
+  question: string
+  category: string
+  filters: Filters
+  judgment_status: string
+  qrel_count: number
+  draft_qrel_count: number
+  judged_evidence_count: number
+  draft_judgment_count: number
+  notes: string
+  judgments: Record<string, number>
+}
+
+export type JudgmentResult = {
+  id: string
+  judgment_status: string
+  qrel_count: number
+  draft_qrel_count: number
+  judgment_updated_at: string
+}
+
+export type EvaluationJob = {
+  job_id: string | null
+  status: 'idle' | 'queued' | 'running' | 'complete' | 'failed'
+  started_at?: string | null
+  completed_at?: string | null
+  snapshot_id?: string | null
+  modes: string[]
+  progress: { completed: number; total: number }
+  error?: string | null
+}
+
+export type GatewayProvider = {
+  provider_id: string
+  label: string
+  configured_model: string
+  models: string[]
+  enabled: boolean
+  ready: boolean
+  status: string
+  credential_env?: string | null
+}
+
+export type GatewayCatalog = {
+  default_provider: string
+  fallback_provider?: string | null
+  providers: GatewayProvider[]
+}
+
+export type GatewayEvent =
+  | {
+      type: 'retrieval'
+      snapshot_id: string | null
+      mode: string
+      evidence: Evidence[]
+      timings_ms: Record<string, number>
+    }
+  | { type: 'text'; text: string }
+  | {
+      type: 'complete'
+      provider_id: string
+      model_id: string
+      finish_reason?: string | null
+      usage: {
+        input_tokens: number | null
+        output_tokens: number | null
+        total_tokens: number | null
+        provenance: string
+      }
+      cost: {
+        amount: string | null
+        currency: string | null
+        price_table_version: string | null
+        provenance: string
+      }
+      attempts: {
+        provider_id: string
+        model_id: string
+        outcome: string
+        duration_ms: number
+        error_category?: string | null
+      }[]
+    }
+  | { type: 'error'; category: string; message: string }

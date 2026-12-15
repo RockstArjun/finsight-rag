@@ -154,9 +154,11 @@ def test_source_lock_serializes_independent_processes():
     ]
     for process in processes:
         process.start()
-    observed = [events.get(timeout=8) for _ in range(4)]
+    # Spawned workers import the full application and can take several seconds
+    # under coverage or a busy CI runner before reaching the barrier.
+    observed = [events.get(timeout=30) for _ in range(4)]
     for process in processes:
-        process.join(timeout=8)
+        process.join(timeout=30)
         assert process.exitcode == 0
 
     enters = sorted((event for event in observed if event[0] == "enter"), key=lambda e: e[2])

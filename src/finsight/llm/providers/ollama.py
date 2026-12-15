@@ -77,8 +77,21 @@ class OllamaProvider:
 
     async def stream(self, request: ChatRequest) -> AsyncIterator[StreamEvent]:
         sequence = 0
+        options: dict[str, Any] = {}
+        if request.temperature is not None:
+            options["temperature"] = request.temperature
+        if request.max_output_tokens is not None:
+            options["num_predict"] = request.max_output_tokens
+        if request.stop:
+            options["stop"] = list(request.stop)
         try:
-            async for chunk in self.client.astream(_messages(request.messages)):
+            # Thinking-capable Ollama models may emit reasoning-only chunks for
+            # a long time without user-visible content. Keep chat responses on
+            # the final-answer channel; the gateway does not expose reasoning.
+            kwargs = {"think": False}
+            if options:
+                kwargs["options"] = options
+            async for chunk in self.client.astream(_messages(request.messages), **kwargs):
                 text = str(getattr(chunk, "content", "") or "")
                 if text:
                     sequence += 1

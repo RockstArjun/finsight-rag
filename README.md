@@ -41,7 +41,7 @@ The current tree is documented separately from the proposed target tree in [Arch
 
 ## Development
 
-Environment setup and run commands are being reconciled with the actual code as part of Module 1. The commands in older project notes may describe unfinished paths. Do not treat the application as production-ready or use real sensitive customer documents yet.
+The run and verification commands below match the current code. Do not treat the application as production-ready or use real sensitive customer documents yet.
 
 ## Run the full app locally with Docker
 
@@ -58,7 +58,7 @@ docker compose logs -f api
 
 Open the Docker workbench at <http://localhost:5174>. The API docs are at <http://localhost:8001/docs>, and Qdrant's dashboard is at <http://localhost:6333/dashboard>. The Docker frontend and API use host ports 5174 and 8001 to avoid clashing with existing native development servers on ports 5173 and 8000. The containers publish ports only on your local machine. Stop the app with `docker compose down`; Qdrant data and downloaded reranker files are kept in persistent local volumes.
 
-The API uses the existing `finsight_filings` Qdrant collection and `data/processed/bm25_index.json` snapshot by default. Ensure those files and the Qdrant collection are available locally, and that Ollama has the embedding model named by `EMBEDDING_MODEL` (default: `bge-m3`). If Ollama uses a different host address, set `DOCKER_OLLAMA_BASE_URL` in `.env`. The first image build and first reranker use can take several minutes. For a clean clone, prepare the corpus and matching BM25 snapshot before starting the API.
+The API defaults to the validated `finsight_filings_module1_v2` Qdrant collection and matching `data/processed/bm25_index.module1-v2.json` snapshot (11,712 aligned evidence records). Set `DOCKER_QDRANT_COLLECTION` only when intentionally selecting another collection, and update `BM25_INDEX_PATH` in Compose to its matching snapshot. Ensure the collection and snapshot exist locally, and that Ollama has the embedding model named by `EMBEDDING_MODEL` (default: `bge-m3`). If Ollama uses a different host address, set `DOCKER_OLLAMA_BASE_URL` in `.env`. The first image build and first reranker use can take several minutes. For a clean clone, prepare the corpus and matching BM25 snapshot before starting the API.
 
 ## Guiding principles
 
@@ -96,8 +96,27 @@ PYTHONPATH=src pytest -q tests/unit
 cd web && npm test && npm run typecheck && npm run build
 ```
 
-The included seed questions have expected-source hints, not reviewed evidence-ID judgments. The evaluation UI therefore reports judgment coverage and leaves Recall/MRR/NDCG unavailable until qrels are added. See [Module 1 status and limitations](docs/modules/MODULE_1_ADVANCED_RETRIEVAL.md).
+The included seed questions have expected-source hints, not reviewed evidence-ID judgments. Open the **Evaluation** tab to retrieve candidate evidence, label relevance from 0 to 3, complete reviews, then run the four retrieval strategies against those human judgments. Drafts are excluded from qrels; metrics remain unavailable until at least one completed judgment is available. Evaluation reports are written under `data/evaluation/reports/`. See [Module 1 status and limitations](docs/modules/MODULE_1_ADVANCED_RETRIEVAL.md).
 
 ## AI Gateway (Module 2)
 
 Existing generation scripts use the shared chat gateway. Ollama remains the default; cloud providers are opt-in and require their own API key and provider SDK extra. To use a cloud provider, install its extra (for example `pip install -e '.[openai]'`), set `AI_DEFAULT_PROVIDER`, the provider model variable, and the matching API key environment variable. See [Module 2 setup, design, tests, and limits](docs/modules/MODULE_2_MULTI_PROVIDER_GATEWAY.md). The unit suite uses fake clients and does not send prompts to cloud services.
+
+Open the **AI Gateway** tab to select a configured provider/model, retrieval strategy, and optional ticker filter. The response streams from the API and displays its supporting evidence and request metadata. Configure Ollama on the host (or set the Compose Ollama URL) and pull the chat model before use. Cloud credentials are provided through the API environment; the UI does not display secret values.
+
+### Verification and coverage
+
+Run backend tests and branch-aware coverage from the repository root. Run the frontend unit suite, coverage, formatting, lint, type check, and production build from `web/`:
+
+```bash
+make test-coverage
+cd web
+npm ci
+npm run format:check
+npm run test:coverage
+npm run typecheck
+npm run lint
+npm run build
+```
+
+`web` coverage thresholds are 75% lines, 75% statements, 65% branches, and 60% functions. The API and UI are also exercised together in the local Docker setup above.

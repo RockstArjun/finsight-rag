@@ -34,4 +34,5 @@ structlog>=24.4.0
 
 # dev
 pytest>=8.3.0
+pytest-cov>=7.0.0
 ruff>=0.6.0

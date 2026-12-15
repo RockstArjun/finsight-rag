@@ -9,6 +9,7 @@ openai = ["openai>=1.40"]
 anthropic = ["anthropic>=0.34"]
 gemini = ["google-genai>=1.0"]
 cloud = ["openai>=1.40", "anthropic>=0.34", "google-genai>=1.0"]
+dev = ["pytest>=8.3.0", "pytest-cov>=7.0.0", "ruff>=0.6.0"]
 
 [tool.ruff]
 line-length = 100
@@ -16,6 +17,14 @@ line-length = 100
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "."]
+
+[tool.coverage.run]
+branch = true
+source = ["src/finsight"]
+
+[tool.coverage.report]
+fail_under = 75
+show_missing = true
 
 [build-system]
 requires = ["setuptools>=61"]
