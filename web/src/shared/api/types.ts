@@ -19,6 +19,7 @@ export type Evidence = {
   sparse_rank?: number
   metadata: Record<string, unknown>
   context_chunks?: { chunk_id: string; text: string; metadata: Record<string, unknown> }[]
+  scope?: { ticker?: string; fiscal_year?: number; label?: string }
 }
 
 export type SearchResponse = {
@@ -38,6 +39,7 @@ export type Health = {
   corpus_count?: number | null
   bm25: string
   snapshot_id?: string | null
+  agent_run_store?: string | null
 }
 
 export type Evaluation = {
@@ -142,3 +144,25 @@ export type GatewayEvent =
       }[]
     }
   | { type: 'error'; category: string; message: string }
+
+export type AgentWorkflow = 'research' | 'comparison'
+export type AgentRun = {
+  run_id: string
+  workflow: AgentWorkflow
+  query: string
+  status:
+    | 'queued'
+    | 'running'
+    | 'retrieving'
+    | 'synthesizing'
+    | 'completed'
+    | 'failed'
+    | 'cancelled'
+  trace: { sequence: number; phase: string; detail: string }[]
+  evidence: Evidence[]
+  calculations: { tool: string; inputs: Record<string, number>; result_percent: number }[]
+  answer: string
+  error?: string | null
+  created_at: number
+  updated_at: number
+}

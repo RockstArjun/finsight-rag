@@ -43,6 +43,7 @@ class HealthResponse(BaseModel):
     corpus_count: int | None = None
     bm25: str
     snapshot_id: str | None = None
+    agent_run_store: str | None = None
 
 
 class EvaluationStatus(BaseModel):
@@ -134,3 +135,44 @@ class ResearchChatRequest(BaseModel):
     top_k: int = Field(default=6, ge=1, le=12)
     max_output_tokens: int = Field(default=800, ge=32, le=4096)
     deadline_seconds: float = Field(default=120, ge=1, le=300)
+
+
+class AgentCalculation(BaseModel):
+    tool: Literal["calculate_growth_rate", "calculate_margin"]
+    start_value: float | None = None
+    end_value: float | None = None
+    numerator: float | None = None
+    denominator: float | None = None
+
+
+class AgentScope(BaseModel):
+    ticker: str = Field(min_length=1, max_length=10)
+    fiscal_year: int | None = Field(default=None, ge=1900, le=2100)
+    label: str = Field(default="", max_length=80)
+
+
+class AgentRunRequest(BaseModel):
+    workflow: Literal["research", "comparison"]
+    query: str = Field(min_length=1, max_length=2000)
+    scopes: list[AgentScope] = Field(default_factory=list, max_length=4)
+    calculations: list[AgentCalculation] = Field(default_factory=list, max_length=4)
+    provider_id: str | None = Field(default=None, max_length=30)
+    model_id: str | None = Field(default=None, max_length=200)
+    mode: Literal["dense", "sparse", "hybrid", "reranked"] = "hybrid"
+    top_k: int = Field(default=5, ge=1, le=8)
+    max_steps: int = Field(default=8, ge=1, le=12)
+    deadline_seconds: int = Field(default=120, ge=1, le=300)
+
+
+class AgentRunResponse(BaseModel):
+    run_id: str
+    workflow: str
+    query: str
+    status: Literal["queued", "running", "retrieving", "synthesizing", "completed", "failed", "cancelled"]
+    trace: list[dict[str, Any]] = Field(default_factory=list)
+    evidence: list[dict[str, Any]] = Field(default_factory=list)
+    calculations: list[dict[str, Any]] = Field(default_factory=list)
+    answer: str = ""
+    error: str | None = None
+    created_at: float
+    updated_at: float

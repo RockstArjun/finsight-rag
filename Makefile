@@ -1,4 +1,4 @@
-.PHONY: up ingest eval api ui test test-coverage web-test web-coverage web-check
+.PHONY: up ingest eval api test test-coverage web-test web-coverage web-check
 
 up:
 	docker compose up -d
@@ -11,9 +11,6 @@ eval:
 
 api:
 	uvicorn finsight.api.main:app --reload
-
-ui:
-	streamlit run ui/streamlit_app.py
 
 test:
 	pytest -q

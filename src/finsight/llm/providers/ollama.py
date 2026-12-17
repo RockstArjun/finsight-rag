@@ -54,7 +54,9 @@ class OllamaProvider:
             options["stop"] = list(request.stop)
         try:
             result = self.client.invoke(
-                _messages(request.messages), **({"options": options} if options else {})
+                _messages(request.messages),
+                think=False,
+                **({"options": options} if options else {}),
             )
         except ProviderError:
             raise

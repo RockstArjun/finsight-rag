@@ -1,7 +1,0 @@
-# Prompt template for the guardrail agent.
-# Keep prompts versioned here (not hardcoded in Python) so they can be
-# iterated on and evaluated independently of code changes.
-system: |
-  TODO: write the guardrail system prompt.
-template: |
-  TODO: write the guardrail user-turn template with {variables}.

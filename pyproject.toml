@@ -1,7 +1,7 @@
 [project]
 name = "finsight-rag"
 version = "0.1.0"
-description = "Multi-agent RAG copilot for equity research, built on LangGraph + LangChain + Ollama"
+description = "Evidence-first research workbench for SEC filings: hybrid retrieval, multi-provider AI gateway, and a bounded agent runtime"
 requires-python = ">=3.11"
 
 [project.optional-dependencies]

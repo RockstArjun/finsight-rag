@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
 import type { Health } from '../api/types'
 
-export type WorkbenchPage = 'retrieval' | 'evaluation' | 'gateway'
+export type WorkbenchPage = 'retrieval' | 'evaluation' | 'gateway' | 'agents'
 
 const navigation: { id: WorkbenchPage; label: string; icon: string }[] = [
   { id: 'retrieval', label: 'Retrieval lab', icon: '⌕' },
   { id: 'evaluation', label: 'Evaluation review', icon: '◫' },
   { id: 'gateway', label: 'AI research chat', icon: '✳' },
+  { id: 'agents', label: 'Agent runtime', icon: '◇' },
 ]
 
 export function AppShell({

@@ -5,6 +5,7 @@ import { AppShell, type WorkbenchPage } from '../shared/components/AppShell'
 import { AiGatewayPage } from '../features/ai-gateway/AiGatewayPage'
 import { EvaluationPage } from '../features/evaluation/EvaluationPage'
 import { RetrievalPage } from '../features/retrieval/RetrievalPage'
+import { AgentRuntimePage } from '../features/agent-runtime/AgentRuntimePage'
 
 export default function App() {
   const [page, setPage] = useState<WorkbenchPage>('retrieval')
@@ -21,6 +22,7 @@ export default function App() {
       {page === 'retrieval' && <RetrievalPage health={health} />}
       {page === 'evaluation' && <EvaluationPage />}
       {page === 'gateway' && <AiGatewayPage />}
+      {page === 'agents' && <AgentRuntimePage />}
     </AppShell>
   )
 }

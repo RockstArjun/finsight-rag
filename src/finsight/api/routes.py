@@ -2,11 +2,13 @@
 
 import json
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import StreamingResponse
 
 from finsight.api import services
 from finsight.api.schemas import (
+    AgentRunRequest,
+    AgentRunResponse,
     EvaluationJobStatus,
     EvaluationQuery,
     EvaluationReport,
@@ -22,6 +24,32 @@ from finsight.api.schemas import (
 )
 
 router = APIRouter(prefix="/api/v1")
+
+
+@router.post("/agents/runs", response_model=AgentRunResponse, status_code=202)
+def create_agent_run(request: AgentRunRequest, idempotency_key: str = Header(alias="Idempotency-Key")):
+    try:
+        return AgentRunResponse.model_validate(
+            services.start_agent_run(request.model_dump(exclude_none=True), idempotency_key)
+        )
+    except (ValueError, PermissionError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/agents/runs/{run_id}", response_model=AgentRunResponse)
+def read_agent_run(run_id: str):
+    run = services.get_agent_run(run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail="Agent run was not found.")
+    return AgentRunResponse.model_validate(run)
+
+
+@router.post("/agents/runs/{run_id}/cancel", response_model=AgentRunResponse)
+def stop_agent_run(run_id: str):
+    run = services.cancel_agent_run(run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail="Agent run was not found.")
+    return AgentRunResponse.model_validate(run)
 
 
 @router.get("/health", response_model=HealthResponse)

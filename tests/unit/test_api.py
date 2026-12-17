@@ -111,5 +111,23 @@ def test_gateway_stream_route_uses_event_stream_transport(monkeypatch):
     assert "data: {\"type\": \"text\", \"text\": \"chunk\"}" in body
 
 
+def test_health_route_includes_agent_run_store(monkeypatch):
+    monkeypatch.setattr(
+        services,
+        "health",
+        lambda: {
+            "status": "ok",
+            "qdrant": "connected",
+            "collection": "finsight_filings",
+            "corpus_count": 100,
+            "bm25": "loaded",
+            "snapshot_id": "s1",
+            "agent_run_store": "postgres",
+        },
+    )
+    result = routes.health()
+    assert result.agent_run_store == "postgres"
+
+
 async def collect_body(iterator):
     return "".join([chunk.decode() if isinstance(chunk, bytes) else chunk async for chunk in iterator])
