@@ -262,8 +262,8 @@ export function AgentRuntimePage() {
         </>
       )}
       <p className="helper-text">
-        Runs are stored in API process memory for this portfolio version. This is not tenant
-        isolation or durable production storage.
+        Runs persist in PostgreSQL when AGENT_RUN_DATABASE_URL is configured (or stay in process
+        memory when unset). User and tenant isolation remain planned for Module 4.
       </p>
     </div>
   )
