@@ -13,13 +13,17 @@ from qdrant_client.models import (
     Distance,
     FieldCondition,
     Filter,
+    IsEmptyCondition,
     MatchAny,
     MatchValue,
+    PayloadField,
     PointIdsList,
     PointStruct,
     Range,
     VectorParams,
 )
+
+from finsight.retrieval.filters import strip_reserved_filters, visibility_matches
 
 EMBEDDING_BATCH_SIZE = 32
 EMBEDDING_BATCH_TOKEN_BUDGET = 8_000
@@ -100,9 +104,16 @@ class VectorStore:
             )
         return len(points)
 
-    def similarity_search(self, query: str, k: int, filters: dict | None = None) -> list[dict]:
+    def similarity_search(
+        self,
+        query: str,
+        k: int,
+        filters: dict | None = None,
+        *,
+        tenant_id: str | None = None,
+    ) -> list[dict]:
         query_vector = self.embedder.embed_query(query)
-        qdrant_filter = self._build_filter(filters) if filters else None
+        qdrant_filter = self._build_tenant_filter(filters or {}, tenant_id=tenant_id)
 
         results = self.client.query_points(
             collection_name=self.collection,
@@ -119,7 +130,19 @@ class VectorStore:
                 "metadata": {k: v for k, v in point.payload.items() if k != "text"},
             }
             for point in results
+            if visibility_matches(point.payload or {}, tenant_id)
         ]
+
+    def upsert_private_chunks(self, chunks: list[dict]) -> int:
+        return self.upsert(chunks)
+
+    def delete_by_document_id(self, org_id: str, document_id: str) -> int:
+        selector = self._build_filter({"tenant_id": org_id, "document_id": document_id})
+        existing = self.client.count(collection_name=self.collection, count_filter=selector).count
+        if existing == 0:
+            return 0
+        self.client.delete(collection_name=self.collection, points_selector=selector)
+        return existing
 
     def count_by_source_file(self, source_file: str) -> int:
         """How many points already exist for this exact source file."""
@@ -181,7 +204,13 @@ class VectorStore:
             if offset is None:
                 return ids
 
-    def expand_parent_context(self, results: list[dict], window: int = 1) -> list[dict]:
+    def expand_parent_context(
+        self,
+        results: list[dict],
+        window: int = 1,
+        *,
+        tenant_id: str | None = None,
+    ) -> list[dict]:
         """Attach neighboring child chunks from the same logical section parent."""
         if window < 1 or not results:
             return results
@@ -198,7 +227,7 @@ class VectorStore:
             if parent_id not in parent_cache:
                 points, _ = self.client.scroll(
                     collection_name=self.collection,
-                    scroll_filter=self._build_filter({"parent_id": parent_id}),
+                    scroll_filter=self._build_tenant_filter({"parent_id": parent_id}, tenant_id=tenant_id),
                     limit=256,
                     with_payload=True,
                     with_vectors=False,
@@ -215,6 +244,7 @@ class VectorStore:
                             },
                         }
                         for point in points
+                        if visibility_matches(point.payload or {}, tenant_id)
                     ],
                     key=lambda child: child["metadata"].get("chunk_index", -1),
                 )
@@ -235,6 +265,23 @@ class VectorStore:
 
     def count(self) -> int:
         return self.client.count(collection_name=self.collection).count
+
+    @classmethod
+    def _build_tenant_filter(cls, filters: dict, *, tenant_id: str | None = None) -> Filter:
+        cleaned = strip_reserved_filters(filters)
+        conditions = list(cls._build_filter(cleaned).must or [])
+        public_condition = IsEmptyCondition(is_empty=PayloadField(key="tenant_id"))
+        if tenant_id:
+            private_condition = Filter(
+                must=[
+                    FieldCondition(key="tenant_id", match=MatchValue(value=str(tenant_id))),
+                    FieldCondition(key="visibility", match=MatchValue(value="private")),
+                ]
+            )
+            conditions.append(Filter(should=[public_condition, private_condition]))
+        else:
+            conditions.append(public_condition)
+        return Filter(must=conditions)
 
     @staticmethod
     def _build_filter(filters: dict) -> Filter:

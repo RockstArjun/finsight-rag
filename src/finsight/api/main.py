@@ -7,6 +7,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from finsight.api.routes import router
+from finsight.enterprise.models import (
+    AuthenticationError,
+    AuthorizationError,
+    EnterpriseStoreError,
+    QuotaExceededError,
+)
 from finsight.runtime.errors import RunStorageError
 
 app = FastAPI(title="FinSight Retrieval Lab", version="2.0.0")
@@ -15,7 +21,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[origin.strip() for origin in origins],
     allow_credentials=False,
-    allow_methods=["GET", "POST", "PUT"],
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["*"],
 )
 app.include_router(router)
@@ -25,3 +31,32 @@ app.include_router(router)
 async def run_storage_unavailable(_request: Request, _exc: RunStorageError) -> JSONResponse:
     # Durable storage is configured but unreachable: fail closed without exposing the DSN.
     return JSONResponse(status_code=503, content={"detail": "Agent run storage is unavailable."})
+
+
+@app.exception_handler(AuthenticationError)
+async def authentication_failed(_request: Request, exc: AuthenticationError) -> JSONResponse:
+    return JSONResponse(
+        status_code=401,
+        content={"detail": str(exc)},
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+@app.exception_handler(AuthorizationError)
+async def authorization_failed(_request: Request, exc: AuthorizationError) -> JSONResponse:
+    return JSONResponse(status_code=403, content={"detail": str(exc)})
+
+
+@app.exception_handler(QuotaExceededError)
+async def quota_exceeded(_request: Request, exc: QuotaExceededError) -> JSONResponse:
+    return JSONResponse(
+        status_code=429,
+        content={"detail": str(exc), "metric": exc.metric, "limit": exc.limit},
+    )
+
+
+@app.exception_handler(EnterpriseStoreError)
+async def enterprise_store_unavailable(
+    _request: Request, _exc: EnterpriseStoreError
+) -> JSONResponse:
+    return JSONResponse(status_code=503, content={"detail": "Enterprise storage is unavailable."})

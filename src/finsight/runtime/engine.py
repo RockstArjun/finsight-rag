@@ -99,6 +99,8 @@ class AgentRun:
     run_id: str
     request: RunRequest
     status: RunStatus = "queued"
+    org_id: str = "__local__"
+    user_id: str | None = None
     trace: list[dict[str, Any]] = field(default_factory=list)
     evidence: list[dict[str, Any]] = field(default_factory=list)
     calculations: list[dict[str, Any]] = field(default_factory=list)
@@ -124,6 +126,8 @@ class AgentRun:
     def snapshot(self) -> dict[str, Any]:
         return {
             "run_id": self.run_id,
+            "org_id": self.org_id,
+            "user_id": self.user_id,
             "workflow": self.request.workflow,
             "query": self.request.query,
             "status": self.status,
@@ -254,18 +258,23 @@ class RunRepository(Protocol):
     """Durable storage for agent runs (see ``finsight.runtime.postgres_store``)."""
 
     def insert(self, run: AgentRun, idempotency_key: str, fingerprint: str) -> bool:
-        """Insert a new run; return False if the idempotency key already exists."""
+        """Insert a new run; return False if (org_id, idempotency_key) already exists."""
 
     def save(self, run: AgentRun) -> None:
         """Persist the run's current mutable state."""
 
-    def load(self, run_id: str) -> AgentRun | None: ...
+    def load(self, run_id: str, org_id: str | None = None) -> AgentRun | None: ...
 
-    def find_by_idempotency_key(self, idempotency_key: str) -> tuple[AgentRun, str] | None:
-        """Return the stored run and request fingerprint for an idempotency key."""
+    def find_by_idempotency_key(
+        self, idempotency_key: str, org_id: str = "__local__"
+    ) -> tuple[AgentRun, str] | None:
+        """Return the stored run and request fingerprint for an org-scoped idempotency key."""
 
     def mark_interrupted(self, error: str) -> int:
         """Fail runs left non-terminal by a previous process; return how many changed."""
+
+    def purge_expired(self, org_id: str, older_than_epoch: float) -> int:
+        """Delete terminal runs for an org older than ``older_than_epoch``."""
 
 
 class AgentRunStore:
@@ -279,7 +288,7 @@ class AgentRunStore:
     def __init__(self, repository: RunRepository | None = None) -> None:
         self._lock = RLock()
         self._runs: dict[str, AgentRun] = {}
-        self._idempotency: dict[str, tuple[str, str]] = {}
+        self._idempotency: dict[tuple[str, str], tuple[str, str]] = {}
         self._repository = repository
         if repository is not None:
             repository.mark_interrupted(INTERRUPTED_ERROR)
@@ -288,23 +297,37 @@ class AgentRunStore:
     def backend(self) -> str:
         return "memory" if self._repository is None else "postgres"
 
-    def create(self, request: RunRequest, idempotency_key: str) -> tuple[AgentRun, bool]:
+    def create(
+        self,
+        request: RunRequest,
+        idempotency_key: str,
+        *,
+        org_id: str = "__local__",
+        user_id: str | None = None,
+    ) -> tuple[AgentRun, bool]:
         request.validate()
         if not idempotency_key or len(idempotency_key) > 128:
             raise ValueError("idempotency key must contain 1–128 characters")
         fingerprint = request.fingerprint()
         with self._lock:
-            existing = self._find_existing(idempotency_key)
+            existing = self._find_existing(idempotency_key, org_id=org_id)
             if existing:
                 run, stored_fingerprint = existing
                 if stored_fingerprint != fingerprint:
                     raise ValueError("idempotency key was already used for a different request")
                 return run, False
-            run = AgentRun(run_id=str(uuid.uuid4()), request=request)
+            run = AgentRun(
+                run_id=str(uuid.uuid4()),
+                request=request,
+                org_id=org_id,
+                user_id=user_id,
+            )
             if self._repository is not None:
                 if not self._repository.insert(run, idempotency_key, fingerprint):
                     # Another process claimed this key first; resolve against its record.
-                    existing = self._repository.find_by_idempotency_key(idempotency_key)
+                    existing = self._repository.find_by_idempotency_key(
+                        idempotency_key, org_id=org_id
+                    )
                     if existing is None or existing[1] != fingerprint:
                         raise ValueError(
                             "idempotency key was already used for a different request"
@@ -312,25 +335,34 @@ class AgentRunStore:
                     return existing[0], False
                 run.on_change = self._persist
             self._runs[run.run_id] = run
-            self._idempotency[idempotency_key] = (run.run_id, fingerprint)
+            self._idempotency[(org_id, idempotency_key)] = (run.run_id, fingerprint)
             return run, True
 
-    def _find_existing(self, idempotency_key: str) -> tuple[AgentRun, str] | None:
-        cached = self._idempotency.get(idempotency_key)
+    def _find_existing(
+        self, idempotency_key: str, *, org_id: str = "__local__"
+    ) -> tuple[AgentRun, str] | None:
+        cached = self._idempotency.get((org_id, idempotency_key))
         if cached:
-            run = self._runs.get(cached[0]) or self.get(cached[0])
+            run = self._runs.get(cached[0]) or self.get(cached[0], org_id=org_id)
             if run is not None:
                 return run, cached[1]
         if self._repository is not None:
-            return self._repository.find_by_idempotency_key(idempotency_key)
+            return self._repository.find_by_idempotency_key(idempotency_key, org_id=org_id)
         return None
 
-    def get(self, run_id: str) -> AgentRun | None:
+    def get(self, run_id: str, *, org_id: str | None = None) -> AgentRun | None:
         with self._lock:
             run = self._runs.get(run_id)
-            if run is None and self._repository is not None:
-                run = self._repository.load(run_id)
-            return run
+            if run is not None:
+                if org_id is not None and run.org_id != org_id:
+                    return None
+                return run
+            if self._repository is not None:
+                run = self._repository.load(run_id, org_id=org_id)
+                if run is not None and org_id is not None and run.org_id != org_id:
+                    return None
+                return run
+            return None
 
     def save(self, run: AgentRun) -> None:
         """Explicitly persist a run (used after fields change outside a transition)."""
@@ -349,12 +381,31 @@ class AgentRunStore:
                 "agent run persistence failed run_id=%s error=%s", run.run_id, type(exc).__name__
             )
 
-    def cancel(self, run_id: str) -> AgentRun | None:
+    def cancel(self, run_id: str, *, org_id: str | None = None) -> AgentRun | None:
         with self._lock:
-            run = self.get(run_id)
+            run = self.get(run_id, org_id=org_id)
             if run and run.status in CANCELLABLE_STATUSES:
                 run.cancel_event.set()
             return run
+
+    def purge_expired(self, org_id: str, older_than_epoch: float) -> int:
+        """Delete terminal runs for ``org_id`` updated before ``older_than_epoch``."""
+        with self._lock:
+            expired_ids = [
+                run_id
+                for run_id, run in self._runs.items()
+                if run.org_id == org_id
+                and run.status in TERMINAL_STATUSES
+                and run.updated_at < older_than_epoch
+            ]
+            for run_id in expired_ids:
+                del self._runs[run_id]
+            for key, value in list(self._idempotency.items()):
+                if key[0] == org_id and value[0] in expired_ids:
+                    del self._idempotency[key]
+            if self._repository is not None:
+                return self._repository.purge_expired(org_id, older_than_epoch)
+            return len(expired_ids)
 
     def release(self, run_id: str) -> None:
         """Drop a finished run from memory; it stays readable from the repository."""

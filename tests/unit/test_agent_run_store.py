@@ -30,6 +30,8 @@ class FakeRepository:
     def _copy(run: AgentRun) -> AgentRun:
         return AgentRun(
             run_id=run.run_id,
+            org_id=run.org_id,
+            user_id=run.user_id,
             request=RunRequest.from_dict(copy.deepcopy(run.request.to_dict())),
             status=run.status,
             trace=copy.deepcopy(run.trace),
@@ -42,7 +44,10 @@ class FakeRepository:
         )
 
     def insert(self, run, idempotency_key, fingerprint):
-        if any(row["key"] == idempotency_key for row in self.rows.values()):
+        if any(
+            row["key"] == idempotency_key and row["run"].org_id == run.org_id
+            for row in self.rows.values()
+        ):
             return False
         self.rows[run.run_id] = {"key": idempotency_key, "fp": fingerprint, "run": self._copy(run)}
         return True
@@ -53,15 +58,31 @@ class FakeRepository:
         self.saves += 1
         self.rows[run.run_id]["run"] = self._copy(run)
 
-    def load(self, run_id):
+    def load(self, run_id, org_id=None):
         row = self.rows.get(run_id)
-        return self._copy(row["run"]) if row else None
+        if not row:
+            return None
+        if org_id is not None and row["run"].org_id != org_id:
+            return None
+        return self._copy(row["run"])
 
-    def find_by_idempotency_key(self, idempotency_key):
+    def find_by_idempotency_key(self, idempotency_key, org_id="__local__"):
         for row in self.rows.values():
-            if row["key"] == idempotency_key:
+            if row["key"] == idempotency_key and row["run"].org_id == org_id:
                 return self._copy(row["run"]), row["fp"]
         return None
+
+    def purge_expired(self, org_id, older_than_epoch):
+        to_delete = [
+            rid
+            for rid, row in self.rows.items()
+            if row["run"].org_id == org_id
+            and row["run"].status in {"completed", "failed", "cancelled"}
+            and row["run"].updated_at < older_than_epoch
+        ]
+        for rid in to_delete:
+            del self.rows[rid]
+        return len(to_delete)
 
     def mark_interrupted(self, error):
         changed = 0
@@ -139,9 +160,9 @@ def test_insert_race_resolves_to_the_winning_record():
     real_find = repo.find_by_idempotency_key
     calls = []
 
-    def find_after_lost_insert(key):
+    def find_after_lost_insert(key, org_id="__local__"):
         calls.append(key)
-        return None if len(calls) == 1 else real_find(key)  # first read misses the winner
+        return None if len(calls) == 1 else real_find(key, org_id=org_id)  # first read misses winner
 
     repo.find_by_idempotency_key = find_after_lost_insert
     resolved, created = other_process.create(request, "race")
