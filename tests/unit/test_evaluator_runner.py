@@ -101,3 +101,33 @@ def test_shared_runner_requires_explicit_review_and_reports_progress():
     assert queries[0]["metrics"]["recall@5"] == 1.0
     assert queries[1]["metrics"]["recall@5"] is None
     assert progress == [1, 1]
+
+
+def test_runner_default_reranker_factory_sets_top_k_not_model_name(monkeypatch):
+    from finsight.evaluation import runner as runner_module
+    from finsight.retrieval.reranker import Reranker
+
+    captured = []
+    real_init = Reranker.__init__
+
+    def spy_init(self, model_name="BAAI/bge-reranker-v2-m3", top_k=5, **kwargs):
+        real_init(self, model_name=model_name, top_k=top_k, **kwargs)
+        captured.append((self.model_name, self.top_k))
+
+    monkeypatch.setattr(Reranker, "__init__", spy_init)
+
+    class TrackingRetriever:
+        def retrieve(self, query, **kwargs):
+            return []
+
+    run_evaluation(
+        [{"id": "q1", "question": "q", "qrels": {}, "judgment_status": "unreviewed"}],
+        TrackingRetriever(),
+        FakeIndex(),
+        "fixture",
+        modes=["reranked"],
+        candidate_k=8,
+    )
+
+    assert captured == [("BAAI/bge-reranker-v2-m3", 10)]
+    assert runner_module._default_reranker(5).top_k == 5

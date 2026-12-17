@@ -13,6 +13,10 @@ from finsight.evaluation.metrics import aggregate_metrics, score_query
 from finsight.retrieval.reranker import Reranker
 
 
+def _default_reranker(top_k: int) -> Reranker:
+    return Reranker(top_k=top_k)
+
+
 def run_evaluation(
     rows: list[dict],
     retriever,
@@ -22,7 +26,7 @@ def run_evaluation(
     modes: list[str],
     candidate_k: int,
     output_path: str | Path | None = None,
-    reranker_factory: Callable[[int], object] = Reranker,
+    reranker_factory: Callable[[int], object] = _default_reranker,
     progress_callback: Callable[[int], None] | None = None,
 ) -> dict:
     """Evaluate retrieval modes against reviewed evidence qrels, never generation."""

@@ -99,7 +99,7 @@ PYTHONPATH=src pytest -q tests/unit
 cd web && npm test && npm run typecheck && npm run build
 ```
 
-The included seed questions have expected-source hints, not reviewed evidence-ID judgments. Open the **Evaluation** tab to retrieve candidate evidence, label relevance from 0 to 3, complete reviews, then run the four retrieval strategies against those human judgments. Drafts are excluded from qrels; metrics remain unavailable until at least one completed judgment is available. Evaluation reports are written under `data/evaluation/reports/`. See [Module 1 status and limitations](docs/modules/MODULE_1_ADVANCED_RETRIEVAL.md).
+All 13 seed queries in `data/evaluation/queries.jsonl` now have passage-verified 0–3 evidence judgments (11 `reviewed_evidence`, 2 `reviewed_no_relevant`) and a 4-mode benchmark report under `data/evaluation/reports/latest.json`. Open the **Evaluation** tab to audit or revise labels, complete reviews, and rerun dense, BM25, hybrid, and reranked benchmarks against the active snapshot. Drafts remain excluded from qrels. See [Module 1 benchmark results and error analysis](docs/modules/MODULE_1_ADVANCED_RETRIEVAL.md#14-judged-retrieval-benchmark-and-error-analysis--2026-12-18).
 
 ## AI Gateway (Module 2)
 

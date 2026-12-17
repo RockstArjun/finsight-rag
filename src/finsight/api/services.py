@@ -389,6 +389,7 @@ def _run_evaluation_job(job_id: str, modes: list[str], candidate_k: int) -> None
             modes=modes,
             candidate_k=candidate_k,
             output_path=report_path,
+            reranker_factory=get_reranker,
             progress_callback=record_progress,
         )
         with _evaluation_lock:
