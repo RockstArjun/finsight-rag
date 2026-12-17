@@ -28,14 +28,48 @@ _agent_store_lock = Lock()
 
 
 def _get_agent_store():
+    """Return the run store: PostgreSQL when AGENT_RUN_DATABASE_URL is set, else memory.
+
+    A configured database that cannot be reached fails closed (the request errors)
+    instead of silently falling back to non-durable storage.
+    """
     global _agent_store
     if _agent_store is None:
         with _agent_store_lock:
             if _agent_store is None:
                 from finsight.runtime.engine import AgentRunStore
 
-                _agent_store = AgentRunStore()
+                dsn = _agent_run_database_url()
+                if dsn:
+                    from finsight.runtime.postgres_store import PostgresRunRepository
+
+                    _agent_store = AgentRunStore(PostgresRunRepository(dsn))
+                else:
+                    _agent_store = AgentRunStore()
     return _agent_store
+
+
+def _agent_run_database_url() -> str:
+    """Read AGENT_RUN_DATABASE_URL from the environment, falling back to the local .env."""
+    value = os.getenv("AGENT_RUN_DATABASE_URL")
+    if value is None:
+        from dotenv import dotenv_values
+
+        value = dotenv_values(".env").get("AGENT_RUN_DATABASE_URL")
+    return (value or "").strip()
+
+
+def agent_run_store_status() -> str:
+    if not _agent_run_database_url():
+        return "memory"
+    try:
+        store = _get_agent_store()
+        repository = getattr(store, "_repository", None)
+        if repository is not None and hasattr(repository, "ping"):
+            repository.ping()
+        return store.backend
+    except Exception as exc:  # noqa: BLE001 - never expose the DSN or driver detail.
+        return f"unavailable: {type(exc).__name__}"
 
 
 def start_agent_run(payload: dict, idempotency_key: str) -> dict:
@@ -101,16 +135,18 @@ def start_agent_run(payload: dict, idempotency_key: str) -> dict:
             try:
                 runtime.execute(run)
             except InterruptedError:
-                run.transition("cancelled")
                 run.error = "Run cancelled."
+                run.transition("cancelled")
             except TimeoutError:
-                run.transition("failed")
                 run.error = "Run exceeded its time limit."
-            except Exception as exc:  # noqa: BLE001 - don't leak prompts/provider internals.
                 run.transition("failed")
+            except Exception as exc:  # noqa: BLE001 - don't leak prompts/provider internals.
                 run.error = "Agent run failed. Check retrieval and provider configuration."
                 run.trace.append({"sequence": len(run.trace) + 1, "phase": "failed", "detail": type(exc).__name__})
-            run.updated_at = time.time()
+                run.transition("failed")
+            finally:
+                store.save(run)
+                store.release(run.run_id)
 
         _agent_executor.submit(execute)
     return run.snapshot()
@@ -205,6 +241,7 @@ def health() -> dict:
             "corpus_count": count,
             "bm25": "loaded",
             "snapshot_id": index.manifest.get("snapshot_id"),
+            "agent_run_store": agent_run_store_status(),
         }
     except Exception as exc:  # noqa: BLE001 - report dependency failures as degraded health.
         return {
@@ -214,6 +251,7 @@ def health() -> dict:
             "corpus_count": None,
             "bm25": "unavailable",
             "snapshot_id": None,
+            "agent_run_store": agent_run_store_status(),
         }
 
 

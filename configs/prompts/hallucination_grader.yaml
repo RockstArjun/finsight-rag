@@ -1,7 +1,0 @@
-# Prompt template for the hallucination_grader agent.
-# Keep prompts versioned here (not hardcoded in Python) so they can be
-# iterated on and evaluated independently of code changes.
-system: |
-  TODO: write the hallucination_grader system prompt.
-template: |
-  TODO: write the hallucination_grader user-turn template with {variables}.

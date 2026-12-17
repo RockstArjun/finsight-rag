@@ -1,8 +1,8 @@
 # FinSight AI — Agent Specifications
 
-> **Design specification only.** This document describes a proposed workflow, not the current implementation. The current-state assessment records which modules remain placeholders. We will revise this spec during Module 3 after Modules 1 and 2 establish evidence contracts and provider interfaces. Avoid interpreting the proposed agent count or graph as an implementation requirement.
+> **Historical design specification only.** This document describes an early candidate LangGraph workflow (`src/finsight/graph/`, `src/finsight/agents/`, and `configs/prompts/`), which was later removed as unused scaffold. Module 3 was instead implemented as a bounded, server-authorized runtime in [`src/finsight/runtime/engine.py`](src/finsight/runtime/engine.py). See [current state](docs/CURRENT_STATE.md) and the [Module 3 guide](docs/modules/MODULE_3_CONTROLLED_AGENT_RUNTIME.md) for the active implementation.
 
-This document specifies a candidate LangGraph workflow: reasoning steps plus deterministic tools and retrieval nodes. Read this alongside `src/finsight/graph/state.py`; every "reads" / "writes" column refers to keys on the proposed shared `FinSightState`.
+This document specifies that earlier candidate LangGraph workflow: reasoning steps plus deterministic tools and retrieval nodes. The "reads" / "writes" columns below refer to keys on the previously proposed shared `FinSightState` dictionary.
 
 A note on terminology used throughout: an **agent** here means a node that makes an LLM call and produces a reasoning-based decision or output. A **tool/utility node** is deterministic code with no LLM call (retrieval, reranking, formatting). Both are LangGraph nodes; only the former are "agents" in the strict sense, which is why the answer to "how many agents do I need to build" is 8, not 12.
 

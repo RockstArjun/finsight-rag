@@ -43,6 +43,7 @@ class HealthResponse(BaseModel):
     corpus_count: int | None = None
     bm25: str
     snapshot_id: str | None = None
+    agent_run_store: str | None = None
 
 
 class EvaluationStatus(BaseModel):

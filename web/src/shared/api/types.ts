@@ -39,6 +39,7 @@ export type Health = {
   corpus_count?: number | null
   bm25: string
   snapshot_id?: string | null
+  agent_run_store?: string | null
 }
 
 export type Evaluation = {

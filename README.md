@@ -2,7 +2,7 @@
 
 FinSight is an evolving portfolio project for researching public-company filings with evidence-backed answers. The project is being developed in six staged modules, starting with retrieval quality and progressing toward provider reliability, controlled workflows, tenant security, observability, and deployment.
 
-> **Current state:** Module 1 provides the retrieval workbench and evaluation workflow. Module 2 adds a local-first chat gateway with optional cloud adapters. This remains a portfolio project, not a production-ready financial research service; see [current state](docs/CURRENT_STATE.md) and the module-specific status documents for limitations.
+> **Current state:** Modules 1–3 are implemented: retrieval workbench and evaluation (Module 1), local-first multi-provider AI gateway (Module 2), and bounded agent runtime with optional PostgreSQL durable run storage (Module 3). This remains a portfolio project, not a production-ready financial research service; see [current state](docs/CURRENT_STATE.md) and the module-specific status documents for limitations.
 
 ## Product goal
 
@@ -61,7 +61,7 @@ docker compose logs -f api
 
 Open the Docker workbench at <http://localhost:5174>. The API docs are at <http://localhost:8001/docs>, and Qdrant's dashboard is at <http://localhost:6333/dashboard>. The Docker frontend and API use host ports 5174 and 8001 to avoid clashing with existing native development servers on ports 5173 and 8000. The containers publish ports only on your local machine. Stop the app with `docker compose down`; Qdrant data and downloaded reranker files are kept in persistent local volumes.
 
-The API defaults to the validated `finsight_filings_module1_v2` Qdrant collection and matching `data/processed/bm25_index.module1-v2.json` snapshot (11,712 aligned evidence records). Set `DOCKER_QDRANT_COLLECTION` only when intentionally selecting another collection, and update `BM25_INDEX_PATH` in Compose to its matching snapshot. Ensure the collection and snapshot exist locally, and that Ollama has the embedding model named by `EMBEDDING_MODEL` (default: `bge-m3`). If Ollama uses a different host address, set `DOCKER_OLLAMA_BASE_URL` in `.env`. The first image build and first reranker use can take several minutes. For a clean clone, prepare the corpus and matching BM25 snapshot before starting the API.
+The API defaults to the validated `finsight_filings_module1_v2` Qdrant collection and matching `data/processed/bm25_index.module1-v2.json` snapshot (11,712 aligned evidence records). Set `DOCKER_QDRANT_COLLECTION` only when intentionally selecting another collection, and update `BM25_INDEX_PATH` in Compose to its matching snapshot. Ensure the collection and snapshot exist locally, and that Ollama has the embedding model named by `EMBEDDING_MODEL` (default: `bge-m3`). If Ollama uses a different host address, set `DOCKER_OLLAMA_BASE_URL` in `.env`. To persist Module 3 agent runs across container restarts, set `DOCKER_AGENT_RUN_DATABASE_URL` in `.env` (for example pointing to PostgreSQL on the macOS host via `host.docker.internal`); leaving it empty keeps runs in process-local memory. The first image build and first reranker use can take several minutes. For a clean clone, prepare the corpus and matching BM25 snapshot before starting the API.
 
 ## Guiding principles
 
@@ -126,4 +126,6 @@ npm run build
 
 ## Controlled Agent Runtime (Module 3)
 
-The Agent Runtime tab offers read-only financial research and filing comparison. It records each run's trace, retrieved evidence, deterministic calculation results, and grounded response. Server-side policy allows only filing retrieval and the named calculator tools; the model cannot add tools. Runs have limits on scopes, passages, steps, and execution time. See the [Module 3 guide](docs/modules/MODULE_3_CONTROLLED_AGENT_RUNTIME.md) and [feature spec](specs/004-controlled-agent-runtime/spec.md) for behavior and current limitations.
+The Agent Runtime tab offers read-only financial research and filing comparison. It records each run's trace, retrieved evidence, deterministic calculation results, and grounded response. Server-side policy allows only filing retrieval and the named calculator tools; the model cannot add tools. Runs have limits on scopes, passages, steps, and execution time.
+
+For durable run history and idempotency across API restarts, set `AGENT_RUN_DATABASE_URL` for native runs (or `DOCKER_AGENT_RUN_DATABASE_URL` for Docker Compose) to a PostgreSQL database URL; leaving it empty keeps runs in process-local memory. See the [Module 3 guide](docs/modules/MODULE_3_CONTROLLED_AGENT_RUNTIME.md) and Spec Kit documents ([spec](specs/004-controlled-agent-runtime/spec.md), [plan](specs/004-controlled-agent-runtime/plan.md), [data model](specs/004-controlled-agent-runtime/data-model.md), [research](specs/004-controlled-agent-runtime/research.md), [quickstart](specs/004-controlled-agent-runtime/quickstart.md)) for behavior and current limitations.

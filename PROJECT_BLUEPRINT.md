@@ -1,6 +1,7 @@
 # FinSight AI — Project Blueprint
 
-A financial research intelligence platform for public-company filings. This blueprint describes the product direction; it is not a claim that the repository already implements every component. See [current state](docs/CURRENT_STATE.md), [product requirements](docs/PRODUCT_REQUIREMENTS.md), and [execution plan](docs/EXECUTION_PLAN.md) for implementation status and staged delivery.
+> **Historical architecture note:** Sections 4–5 below describe the initial LangGraph/Streamlit/Tavily concept. That unused scaffold (`src/finsight/agents/`, `src/finsight/graph/`, `src/finsight/memory/`, `ui/streamlit_app.py`) was removed in Module 3; the implemented system uses FastAPI + React, Qdrant + BM25 + cross-encoder reranking, the Module 2 AI Gateway, and the bounded runtime in `src/finsight/runtime/`. See [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md) for what is actually built.
+
 
 ## 1. The business problem
 
@@ -48,7 +49,7 @@ The diagram shared earlier in this conversation shows the full LangGraph state m
 
 The generation agent produces a draft answer with inline citations and can call the financial-calculator tool for any numeric computation. A hallucination-grading agent then checks the draft is fully grounded in the retrieved context; an answer-grading agent checks it actually addresses the original question. Either check failing routes back to query rewriting with feedback, bounded by a max-retries config so the system always terminates — either with a verified answer or with an explicit low-confidence flag rather than an infinite loop. A successful answer passes through deterministic citation formatting and an output guardrail before being returned.
 
-State is carried through the graph as a single `FinSightState` TypedDict (see `src/finsight/graph/state.py` in the scaffold) — this is the contract every node reads from and writes to, and it's the first file worth reading when picking up the codebase.
+State in that original concept was designed around a shared `FinSightState` TypedDict; in the implemented Module 3 runtime, typed run state and transitions live in `src/finsight/runtime/engine.py` (`RunRequest`, `AgentRun`, `AgentRuntime`).
 
 ## 5. Tech stack
 

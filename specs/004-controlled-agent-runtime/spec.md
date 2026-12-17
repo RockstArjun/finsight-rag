@@ -27,14 +27,14 @@ As a researcher, I can compare specified issuers and filing periods and see evid
 
 As a user, I can inspect run states and failures, retry a failed read-only run, and see a deterministic execution trace.
 
-**Acceptance**: State transitions are validated; duplicate idempotency keys do not start duplicate work; tool/provider failures become safe terminal or recoverable states; cancellation/limits terminate boundedly.
+**Acceptance**: State transitions are validated; duplicate idempotency keys do not start duplicate work (including across restarts when PostgreSQL storage is enabled); tool/provider failures become safe terminal or recoverable states; cancellation applies during `queued`, `running`, `retrieving`, and waiting on synchronous `synthesizing` calls, and step/deadline limits terminate boundedly.
 
 ## Boundaries and safety
 
 - The first runtime is read-only. No trades, external messages, document writes, or other consequential actions exist, so no artificial human approval gate is added.
 - Tool authorization is a server-side allowlist, independent of generated text.
 - Financial arithmetic accepts explicit numeric inputs and is deterministic; no model-derived expression is evaluated.
-- No multi-tenant persistence or user identity is claimed. Run history is process-local for this portfolio slice.
+- No multi-tenant persistence or user identity is claimed. Process-local in-memory storage is the zero-dependency default; optional PostgreSQL durability (`AGENT_RUN_DATABASE_URL`) stores single-workspace run history and idempotency keys across API restarts until Module 4 adds tenant isolation.
 
 ## Quality requirements
 
