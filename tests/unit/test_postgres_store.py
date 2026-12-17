@@ -8,6 +8,7 @@ import sys
 import types
 import uuid
 from datetime import UTC, datetime
+from typing import Self
 
 import pytest
 
@@ -29,7 +30,7 @@ class _FakeCursor:
         self._conn = conn
         self.rowcount = 0
 
-    def __enter__(self) -> _FakeCursor:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_args) -> None:
@@ -256,7 +257,10 @@ def test_close_reconnects_and_errors_map_to_run_storage_error(monkeypatch):
 def test_custom_table_name_and_validation(monkeypatch):
     connections, _ = _install_fake_psycopg(monkeypatch)
     with pytest.raises(ValueError, match="invalid table name"):
-        PostgresRunRepository("postgresql://localhost/finsight", table_name="agent_runs; DROP TABLE x")
+        PostgresRunRepository(
+            "postgresql://localhost/finsight",
+            table_name="agent_runs; DROP TABLE x",
+        )
     assert len(connections) == 0
 
     repo = PostgresRunRepository("postgresql://localhost/finsight", table_name="agent_runs_test")
