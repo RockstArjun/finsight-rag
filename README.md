@@ -27,6 +27,8 @@ Each module has a problem statement, bounded scope, learning outcomes, and evide
 - [Execution plan and module acceptance criteria](docs/EXECUTION_PLAN.md)
 - [Module 1 detailed retrieval plan](docs/modules/MODULE_1_ADVANCED_RETRIEVAL.md)
 - [Module 2 gateway plan and implementation](docs/modules/MODULE_2_MULTI_PROVIDER_GATEWAY.md)
+- [Module 3 controlled agent runtime](docs/modules/MODULE_3_CONTROLLED_AGENT_RUNTIME.md)
+- [Module 3 feature specification](specs/004-controlled-agent-runtime/spec.md)
 - [Current implementation assessment](docs/CURRENT_STATE.md)
 - [CI, pull request, and branch rules guide](docs/CI_AND_PULL_REQUESTS.md)
 - [Industry landscape](docs/INDUSTRY_LANDSCAPE.md)
@@ -121,3 +123,7 @@ npm run build
 ```
 
 `web` coverage thresholds are 75% lines, 75% statements, 65% branches, and 60% functions. The API and UI are also exercised together in the local Docker setup above.
+
+## Controlled Agent Runtime (Module 3)
+
+The Agent Runtime tab offers read-only financial research and filing comparison. It records each run's trace, retrieved evidence, deterministic calculation results, and grounded response. Server-side policy allows only filing retrieval and the named calculator tools; the model cannot add tools. Runs have limits on scopes, passages, steps, and execution time. See the [Module 3 guide](docs/modules/MODULE_3_CONTROLLED_AGENT_RUNTIME.md) and [feature spec](specs/004-controlled-agent-runtime/spec.md) for behavior and current limitations.

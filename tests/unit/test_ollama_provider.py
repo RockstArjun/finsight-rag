@@ -40,6 +40,7 @@ def test_ollama_provider_maps_langchain_response():
     assert response.usage.total_tokens == 14
     assert response.usage.provenance == UsageProvenance.REPORTED
     assert client.sent[0].type == "human"
+    assert client.kwargs["think"] is False
     assert client.kwargs["options"] == {"temperature": 0, "num_predict": 20, "stop": ["END"]}
 
 

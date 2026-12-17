@@ -10,6 +10,7 @@ import type {
   Health,
   RetrievalMode,
   SearchResponse,
+  AgentRun,
 } from './types'
 
 const base = import.meta.env.VITE_API_BASE ?? ''
@@ -38,6 +39,16 @@ export const getEvaluationReport = () => request<EvaluationReport>('/api/v1/eval
 export const listEvaluationQueries = () => request<EvaluationQuery[]>('/api/v1/evaluation/queries')
 export const getEvaluationJob = () => request<EvaluationJob>('/api/v1/evaluation/run')
 export const getGatewayCatalog = () => request<GatewayCatalog>('/api/v1/gateway/providers')
+
+export const createAgentRun = (body: Record<string, unknown>, idempotencyKey: string) =>
+  request<AgentRun>('/api/v1/agents/runs', {
+    ...json('POST', body),
+    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
+  })
+export const getAgentRun = (runId: string) =>
+  request<AgentRun>(`/api/v1/agents/runs/${encodeURIComponent(runId)}`)
+export const cancelAgentRun = (runId: string) =>
+  request<AgentRun>(`/api/v1/agents/runs/${encodeURIComponent(runId)}/cancel`, { method: 'POST' })
 
 export const search = (
   query: string,
