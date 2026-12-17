@@ -59,6 +59,22 @@ from finsight.enterprise.models import (
 
 router = APIRouter(prefix="/api/v1")
 
+_AUTH_PRINCIPAL = Depends(get_current_principal)
+_PERM_ADMIN_KEYS = Depends(require_permission("admin:keys"))
+_PERM_DOCS_READ = Depends(require_permission("documents:read"))
+_PERM_DOCS_WRITE = Depends(require_permission("documents:write"))
+_PERM_DOCS_DELETE = Depends(require_permission("documents:delete"))
+_PERM_ADMIN_QUOTAS = Depends(require_permission("admin:quotas"))
+_PERM_ADMIN_PURGE = Depends(require_permission("admin:runs_purge"))
+_PERM_ADMIN_AUDIT = Depends(require_permission("admin:audit"))
+_PERM_AGENTS_WRITE = Depends(require_permission("agents:write"))
+_PERM_AGENTS_READ = Depends(require_permission("agents:read"))
+_PERM_RETRIEVAL_READ = Depends(require_permission("retrieval:read"))
+_PERM_EVAL_READ = Depends(require_permission("evaluation:read"))
+_PERM_EVAL_WRITE = Depends(require_permission("evaluation:write"))
+_PERM_GATEWAY_READ = Depends(require_permission("gateway:read"))
+_PERM_GATEWAY_CHAT = Depends(require_permission("gateway:chat"))
+
 
 def _accepts_kwarg(fn: Any, kwarg: str) -> bool:
     try:
@@ -78,14 +94,14 @@ def auth_login(request: LoginRequest) -> LoginResponse:
 
 
 @router.get("/auth/me", response_model=AuthMeResponse)
-def auth_me(principal: Principal = Depends(get_current_principal)) -> AuthMeResponse:
+def auth_me(principal: Principal = _AUTH_PRINCIPAL) -> AuthMeResponse:
     resolved = resolve_route_principal(principal)
     return AuthMeResponse(principal=PrincipalResponse.model_validate(resolved.to_dict()))
 
 
 @router.get("/admin/keys", response_model=list[ApiKeyPublicResponse])
 def admin_list_keys(
-    principal: Principal = Depends(require_permission("admin:keys")),
+    principal: Principal = _PERM_ADMIN_KEYS,
 ) -> list[ApiKeyPublicResponse]:
     resolved = resolve_route_principal(principal)
     keys = auth.get_enterprise_service().list_api_keys(resolved)
@@ -95,7 +111,7 @@ def admin_list_keys(
 @router.post("/admin/keys", response_model=CreateApiKeyResponse, status_code=201)
 def admin_create_key(
     request: CreateApiKeyRequest,
-    principal: Principal = Depends(require_permission("admin:keys")),
+    principal: Principal = _PERM_ADMIN_KEYS,
 ) -> CreateApiKeyResponse:
     resolved = resolve_route_principal(principal)
     try:
@@ -113,7 +129,7 @@ def admin_create_key(
 @router.post("/admin/keys/{key_id}/rotate", response_model=RotateApiKeyResponse)
 def admin_rotate_key(
     key_id: str,
-    principal: Principal = Depends(require_permission("admin:keys")),
+    principal: Principal = _PERM_ADMIN_KEYS,
 ) -> RotateApiKeyResponse:
     resolved = resolve_route_principal(principal)
     rotated = auth.get_enterprise_service().rotate_api_key(resolved, key_id)
@@ -125,7 +141,7 @@ def admin_rotate_key(
 @router.post("/admin/keys/{key_id}/revoke", response_model=RevokeApiKeyResponse)
 def admin_revoke_key(
     key_id: str,
-    principal: Principal = Depends(require_permission("admin:keys")),
+    principal: Principal = _PERM_ADMIN_KEYS,
 ) -> RevokeApiKeyResponse:
     resolved = resolve_route_principal(principal)
     revoked = auth.get_enterprise_service().revoke_api_key(resolved, key_id)
@@ -136,7 +152,7 @@ def admin_revoke_key(
 
 @router.get("/admin/documents", response_model=list[PrivateDocumentResponse])
 def admin_list_documents(
-    principal: Principal = Depends(require_permission("documents:read")),
+    principal: Principal = _PERM_DOCS_READ,
 ) -> list[PrivateDocumentResponse]:
     resolved = resolve_route_principal(principal)
     docs = auth.get_enterprise_service().list_documents(resolved)
@@ -146,7 +162,7 @@ def admin_list_documents(
 @router.post("/admin/documents", response_model=PrivateDocumentResponse, status_code=201)
 def admin_create_document(
     request: CreatePrivateDocumentRequest,
-    principal: Principal = Depends(require_permission("documents:write")),
+    principal: Principal = _PERM_DOCS_WRITE,
 ) -> PrivateDocumentResponse:
     resolved = resolve_route_principal(principal)
     try:
@@ -166,7 +182,7 @@ def admin_create_document(
 @router.delete("/admin/documents/{document_id}", response_model=DeletePrivateDocumentResponse)
 def admin_delete_document(
     document_id: str,
-    principal: Principal = Depends(require_permission("documents:delete")),
+    principal: Principal = _PERM_DOCS_DELETE,
 ) -> DeletePrivateDocumentResponse:
     resolved = resolve_route_principal(principal)
     deleted = services.delete_private_document(document_id=document_id, principal=resolved)
@@ -177,7 +193,7 @@ def admin_delete_document(
 
 @router.get("/admin/quotas", response_model=QuotaStatusResponse)
 def admin_get_quotas(
-    principal: Principal = Depends(require_permission("admin:quotas")),
+    principal: Principal = _PERM_ADMIN_QUOTAS,
 ) -> QuotaStatusResponse:
     resolved = resolve_route_principal(principal)
     status = auth.get_enterprise_service().get_quota_status(resolved)
@@ -187,7 +203,7 @@ def admin_get_quotas(
 @router.put("/admin/quotas", response_model=QuotaStatusResponse)
 def admin_update_quotas(
     request: UpdateQuotaRequest,
-    principal: Principal = Depends(require_permission("admin:quotas")),
+    principal: Principal = _PERM_ADMIN_QUOTAS,
 ) -> QuotaStatusResponse:
     resolved = resolve_route_principal(principal)
     status = auth.get_enterprise_service().update_quotas(
@@ -203,7 +219,7 @@ def admin_update_quotas(
 @router.post("/admin/runs/purge", response_model=PurgeRunsResponse)
 def admin_purge_runs(
     request: PurgeRunsRequest | None = None,
-    principal: Principal = Depends(require_permission("admin:runs_purge")),
+    principal: Principal = _PERM_ADMIN_PURGE,
 ) -> PurgeRunsResponse:
     resolved = resolve_route_principal(principal)
     older_than_days = request.older_than_days if request is not None else None
@@ -215,7 +231,7 @@ def admin_purge_runs(
 def admin_list_audit(
     limit: int = Query(default=50, ge=1, le=200),
     action: str | None = Query(default=None),
-    principal: Principal = Depends(require_permission("admin:audit")),
+    principal: Principal = _PERM_ADMIN_AUDIT,
 ) -> list[AuditEventResponse]:
     resolved = resolve_route_principal(principal)
     events = auth.get_enterprise_service().list_audit_events(resolved, limit=limit, action=action)
@@ -226,7 +242,7 @@ def admin_list_audit(
 def create_agent_run(
     request: AgentRunRequest,
     idempotency_key: str = Header(alias="Idempotency-Key"),
-    principal: Principal = Depends(require_permission("agents:write")),
+    principal: Principal = _PERM_AGENTS_WRITE,
 ):
     resolved = resolve_route_principal(principal)
     payload = request.model_dump(exclude_none=True)
@@ -247,7 +263,7 @@ def create_agent_run(
 @router.get("/agents/runs/{run_id}", response_model=AgentRunResponse)
 def read_agent_run(
     run_id: str,
-    principal: Principal = Depends(require_permission("agents:read")),
+    principal: Principal = _PERM_AGENTS_READ,
 ):
     resolved = resolve_route_principal(principal)
     if _accepts_kwarg(services.get_agent_run, "principal"):
@@ -264,7 +280,7 @@ def read_agent_run(
 @router.post("/agents/runs/{run_id}/cancel", response_model=AgentRunResponse)
 def stop_agent_run(
     run_id: str,
-    principal: Principal = Depends(require_permission("agents:write")),
+    principal: Principal = _PERM_AGENTS_WRITE,
 ):
     resolved = resolve_route_principal(principal)
     if _accepts_kwarg(services.cancel_agent_run, "principal"):
@@ -286,7 +302,7 @@ def health():
 @router.post("/retrieval/search", response_model=SearchResponse)
 def retrieval_search(
     request: SearchRequest,
-    principal: Principal = Depends(require_permission("retrieval:read")),
+    principal: Principal = _PERM_RETRIEVAL_READ,
 ):
     resolved = resolve_route_principal(principal)
     try:
@@ -322,7 +338,7 @@ def retrieval_search(
 
 @router.get("/evaluation/status", response_model=EvaluationStatus)
 def evaluation_status(
-    principal: Principal = Depends(require_permission("evaluation:read")),
+    principal: Principal = _PERM_EVAL_READ,
 ):
     resolve_route_principal(principal)
     return EvaluationStatus.model_validate(services.evaluation_status())
@@ -330,7 +346,7 @@ def evaluation_status(
 
 @router.get("/evaluation/report", response_model=EvaluationReport)
 def evaluation_report(
-    principal: Principal = Depends(require_permission("evaluation:read")),
+    principal: Principal = _PERM_EVAL_READ,
 ):
     resolve_route_principal(principal)
     return EvaluationReport.model_validate(services.evaluation_report())
@@ -338,7 +354,7 @@ def evaluation_report(
 
 @router.get("/evaluation/queries", response_model=list[EvaluationQuery])
 def evaluation_queries(
-    principal: Principal = Depends(require_permission("evaluation:read")),
+    principal: Principal = _PERM_EVAL_READ,
 ):
     resolve_route_principal(principal)
     return services.evaluation_queries()
@@ -349,7 +365,7 @@ def evaluation_query_candidates(
     query_id: str,
     mode: str = "hybrid",
     top_k: int = 10,
-    principal: Principal = Depends(require_permission("evaluation:read")),
+    principal: Principal = _PERM_EVAL_READ,
 ):
     resolved = resolve_route_principal(principal)
     if mode not in {"dense", "sparse", "hybrid", "reranked"} or not 1 <= top_k <= 50:
@@ -372,7 +388,7 @@ def evaluation_query_candidates(
 def save_evaluation_judgments(
     query_id: str,
     request: JudgmentRequest,
-    principal: Principal = Depends(require_permission("evaluation:write")),
+    principal: Principal = _PERM_EVAL_WRITE,
 ):
     resolved = resolve_route_principal(principal)
     try:
@@ -403,7 +419,7 @@ def save_evaluation_judgments(
 @router.post("/evaluation/run", response_model=EvaluationJobStatus, status_code=202)
 def start_evaluation(
     request: EvaluationRunRequest,
-    principal: Principal = Depends(require_permission("evaluation:write")),
+    principal: Principal = _PERM_EVAL_WRITE,
 ):
     resolved = resolve_route_principal(principal)
     if len(set(request.modes)) != len(request.modes):
@@ -418,7 +434,7 @@ def start_evaluation(
 
 @router.get("/evaluation/run", response_model=EvaluationJobStatus)
 def evaluation_job_status(
-    principal: Principal = Depends(require_permission("evaluation:read")),
+    principal: Principal = _PERM_EVAL_READ,
 ):
     resolve_route_principal(principal)
     return services.evaluation_job_status()
@@ -426,7 +442,7 @@ def evaluation_job_status(
 
 @router.get("/gateway/providers", response_model=GatewayCatalog)
 def gateway_providers(
-    principal: Principal = Depends(require_permission("gateway:read")),
+    principal: Principal = _PERM_GATEWAY_READ,
 ):
     resolve_route_principal(principal)
     return services.gateway_provider_catalog()
@@ -435,7 +451,7 @@ def gateway_providers(
 @router.post("/gateway/chat/stream")
 async def gateway_chat_stream(
     request: ResearchChatRequest,
-    principal: Principal = Depends(require_permission("gateway:chat")),
+    principal: Principal = _PERM_GATEWAY_CHAT,
 ):
     resolved = resolve_route_principal(principal)
     # Enforce quota eagerly before opening the SSE stream so 429 is returned cleanly.

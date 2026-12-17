@@ -74,6 +74,7 @@ def test_live_postgres_enterprise_repository_end_to_end():
         )
         assert rotated is not None
         old_key, new_key = rotated
+        assert new_key.key_id != old_key.key_id
         assert old_key.revoked_at is not None
         assert repo.find_api_key_by_hash(hash_2) is not None
 

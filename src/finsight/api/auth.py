@@ -94,7 +94,7 @@ def enterprise_store_status() -> str:
         if isinstance(svc.repo, PostgresEnterpriseRepository):
             return "postgres" if svc.ping() else "unavailable"
         return "memory"
-    except Exception as exc:
+    except (EnterpriseStoreError, OSError, RuntimeError) as exc:
         return f"unavailable: {exc}"
 
 
@@ -121,10 +121,9 @@ def get_current_principal(
     authorization: str | None = Header(default=None, alias="Authorization"),
     x_api_key: str | None = Header(default=None, alias="X-API-Key"),
 ) -> Principal:
-    if not auth_enabled():
-        if not authorization and not x_api_key:
-            return local_dev_principal()
-        # Even when auth is disabled, allow explicit auth tests if configured with a repo.
+    if not auth_enabled() and not authorization and not x_api_key:
+        return local_dev_principal()
+    # Even when auth is disabled, allow explicit auth tests if configured with a repo.
     svc = get_enterprise_service()
     if x_api_key is not None and x_api_key.strip():
         return svc.authenticate_api_key(x_api_key)
@@ -134,8 +133,11 @@ def get_current_principal(
     raise AuthenticationError("Authentication credentials were not provided.")
 
 
+_CURRENT_PRINCIPAL_DEP = Depends(get_current_principal)
+
+
 def require_permission(permission: str) -> Callable[..., Principal]:
-    def _dependency(principal: Principal = Depends(get_current_principal)) -> Principal:
+    def _dependency(principal: Principal = _CURRENT_PRINCIPAL_DEP) -> Principal:
         if not auth_enabled() and principal.auth_type == "local":
             return principal
         get_enterprise_service().authorize(principal, permission)

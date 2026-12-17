@@ -7,6 +7,7 @@ import functools
 import hashlib
 import inspect
 import json
+import logging
 import os
 import time
 import urllib.error
@@ -37,6 +38,7 @@ _evaluation_job: dict = {"job_id": None, "status": "idle", "progress": {"complet
 _agent_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="finsight-agent")
 _agent_store = None
 _agent_store_lock = Lock()
+_logger = logging.getLogger(__name__)
 
 
 def _enterprise_enforcement_active(principal: Principal | None) -> bool:
@@ -79,8 +81,8 @@ def _best_effort_audit(
             outcome=outcome,  # type: ignore[arg-type]
             metadata=metadata,
         )
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as exc:  # noqa: BLE001
+        _logger.warning("enterprise audit skipped action=%s error=%s", action, type(exc).__name__)
 
 
 def _get_agent_store():
@@ -400,12 +402,20 @@ def ingest_private_document(
         # Roll back vector/BM25 indexes if metadata persistence fails.
         try:
             retriever.vector_store.delete_by_document_id(principal.org_id, document_id)
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as cleanup_exc:  # noqa: BLE001
+            _logger.warning(
+                "vector rollback failed document_id=%s error=%s",
+                document_id,
+                type(cleanup_exc).__name__,
+            )
         try:
             index.remove_by_document_id(principal.org_id, document_id)
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as cleanup_exc:  # noqa: BLE001
+            _logger.warning(
+                "bm25 rollback failed document_id=%s error=%s",
+                document_id,
+                type(cleanup_exc).__name__,
+            )
         raise
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import time
 import uuid
 from collections.abc import Callable
@@ -417,6 +418,8 @@ class EnterpriseService:
                 metadata=metadata,
                 org_id=org_id,
             )
-        except Exception:
+        except (EnterpriseStoreError, OSError, RuntimeError) as exc:
             # Never mask the primary auth/quota error if audit writing fails.
-            pass
+            logging.getLogger(__name__).warning(
+                "enterprise audit skipped action=%s error=%s", action, type(exc).__name__
+            )
