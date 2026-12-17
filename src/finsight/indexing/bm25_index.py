@@ -9,10 +9,11 @@ import re
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
+from threading import RLock
 
 from rank_bm25 import BM25Okapi
 
-from finsight.retrieval.filters import metadata_matches
+from finsight.retrieval.filters import metadata_matches, visibility_matches
 
 _FORMAT_VERSION = 1
 
@@ -31,6 +32,7 @@ def _fingerprint(ids: list[str]) -> str:
 
 class BM25Index:
     def __init__(self):
+        self._lock = RLock()
         self.bm25: BM25Okapi | None = None
         self.chunk_ids: list[str] = []
         self.chunk_texts: list[str] = []
@@ -42,48 +44,107 @@ class BM25Index:
         return _fingerprint(self.chunk_ids)
 
     def build(self, chunks: list[dict], collection_name: str | None = None) -> None:
-        ids = [str(chunk["chunk_id"]) for chunk in chunks]
-        if len(ids) != len(set(ids)):
-            raise ValueError("BM25 corpus contains duplicate chunk IDs")
-        if any(not chunk.get("text") for chunk in chunks):
-            raise ValueError("BM25 chunks must contain non-empty text")
+        with self._lock:
+            ids = [str(chunk["chunk_id"]) for chunk in chunks]
+            if len(ids) != len(set(ids)):
+                raise ValueError("BM25 corpus contains duplicate chunk IDs")
+            if any(not chunk.get("text") for chunk in chunks):
+                raise ValueError("BM25 chunks must contain non-empty text")
 
-        self.chunk_ids = ids
-        self.chunk_texts = [str(chunk["text"]) for chunk in chunks]
-        self.chunk_metadata = [dict(chunk.get("metadata") or {}) for chunk in chunks]
+            self.chunk_ids = ids
+            self.chunk_texts = [str(chunk["text"]) for chunk in chunks]
+            self.chunk_metadata = [dict(chunk.get("metadata") or {}) for chunk in chunks]
+            self._rebuild_bm25(collection_name=collection_name)
+
+    def _rebuild_bm25(self, collection_name: str | None = None) -> None:
+        resolved_collection = collection_name if collection_name is not None else self.manifest.get("collection_name")
         tokenized = [tokenize(text) for text in self.chunk_texts]
         self.bm25 = BM25Okapi(tokenized) if tokenized else None
         self.manifest = {
             "format_version": _FORMAT_VERSION,
             "created_at": datetime.now(UTC).isoformat(),
-            "collection_name": collection_name,
-            "chunk_count": len(ids),
-            "unique_id_count": len(set(ids)),
+            "collection_name": resolved_collection,
+            "chunk_count": len(self.chunk_ids),
+            "unique_id_count": len(set(self.chunk_ids)),
             "id_fingerprint": self.id_fingerprint,
             "snapshot_id": (
-                f"{collection_name}:{self.id_fingerprint[:16]}" if collection_name else None
+                f"{resolved_collection}:{self.id_fingerprint[:16]}"
+                if resolved_collection
+                else None
             ),
         }
 
-    def search(self, query: str, k: int = 12, filters: dict | None = None) -> list[dict]:
-        if k <= 0 or not query.strip() or not self.chunk_ids or self.bm25 is None:
-            return []
-        scores = self.bm25.get_scores(tokenize(query))
-        eligible = [
-            i for i, metadata in enumerate(self.chunk_metadata)
-            if metadata_matches(metadata, filters or {})
-        ]
-        ranked = sorted(eligible, key=lambda i: (-float(scores[i]), self.chunk_ids[i]))
-        return [
-            {
-                "chunk_id": self.chunk_ids[i],
-                "text": self.chunk_texts[i],
-                "score": float(scores[i]),
-                "metadata": dict(self.chunk_metadata[i]),
-            }
-            for i in ranked[:k]
-            if scores[i] > 0
-        ]
+    def add_documents(self, chunks: list[dict]) -> int:
+        if not chunks:
+            return 0
+        with self._lock:
+            existing_ids = set(self.chunk_ids)
+            added = 0
+            for chunk in chunks:
+                cid = str(chunk["chunk_id"])
+                text = str(chunk.get("text") or "")
+                if cid in existing_ids or not text:
+                    continue
+                existing_ids.add(cid)
+                self.chunk_ids.append(cid)
+                self.chunk_texts.append(text)
+                self.chunk_metadata.append(dict(chunk.get("metadata") or {}))
+                added += 1
+            if added:
+                self._rebuild_bm25()
+            return added
+
+    def remove_by_document_id(self, org_id: str, document_id: str) -> int:
+        with self._lock:
+            kept_ids: list[str] = []
+            kept_texts: list[str] = []
+            kept_meta: list[dict] = []
+            removed = 0
+            for cid, text, meta in zip(self.chunk_ids, self.chunk_texts, self.chunk_metadata):
+                if str(meta.get("tenant_id") or "") == str(org_id) and str(
+                    meta.get("document_id") or ""
+                ) == str(document_id):
+                    removed += 1
+                    continue
+                kept_ids.append(cid)
+                kept_texts.append(text)
+                kept_meta.append(meta)
+            if removed:
+                self.chunk_ids = kept_ids
+                self.chunk_texts = kept_texts
+                self.chunk_metadata = kept_meta
+                self._rebuild_bm25()
+            return removed
+
+    def search(
+        self,
+        query: str,
+        k: int = 12,
+        filters: dict | None = None,
+        *,
+        tenant_id: str | None = None,
+    ) -> list[dict]:
+        with self._lock:
+            if k <= 0 or not query.strip() or not self.chunk_ids or self.bm25 is None:
+                return []
+            scores = self.bm25.get_scores(tokenize(query))
+            eligible = [
+                i
+                for i, metadata in enumerate(self.chunk_metadata)
+                if metadata_matches(metadata, filters or {})
+                and visibility_matches(metadata, tenant_id)
+            ]
+            ranked = sorted(eligible, key=lambda i: (-float(scores[i]), self.chunk_ids[i]))
+            return [
+                {
+                    "chunk_id": self.chunk_ids[i],
+                    "text": self.chunk_texts[i],
+                    "score": float(scores[i]),
+                    "metadata": dict(self.chunk_metadata[i]),
+                }
+                for i in ranked[:k]
+                if scores[i] > 0
+            ]
 
     def save(self, path: str, collection_name: str | None = None) -> dict:
         if collection_name is not None:

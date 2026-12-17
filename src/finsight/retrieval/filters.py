@@ -99,9 +99,34 @@ def build_filters(parsed_entities: dict | None) -> dict:
     return filters
 
 
+RESERVED_TENANT_KEYS = frozenset({"tenant_id", "visibility", "document_id", "org_id"})
+
+
+def strip_reserved_filters(filters: Mapping | None) -> dict:
+    """Drop server-controlled tenant/visibility keys supplied by untrusted clients."""
+    if not filters:
+        return {}
+    return {
+        key: value
+        for key, value in filters.items()
+        if str(key) not in RESERVED_TENANT_KEYS
+    }
+
+
+def visibility_matches(metadata: Mapping, tenant_id: str | None) -> bool:
+    """Return True iff metadata belongs to the shared public corpus or the caller's tenant."""
+    meta_tenant = metadata.get("tenant_id")
+    if meta_tenant is None or str(meta_tenant).strip() == "":
+        return True
+    if not tenant_id:
+        return False
+    return str(meta_tenant) == str(tenant_id)
+
+
 def metadata_matches(metadata: Mapping, filters: Mapping) -> bool:
     """Apply normalized scalar/list/range filters to a sparse result payload."""
-    for field, expected in filters.items():
+    clean_filters = strip_reserved_filters(filters)
+    for field, expected in clean_filters.items():
         actual = metadata.get(field)
         if isinstance(expected, list):
             if actual not in expected:

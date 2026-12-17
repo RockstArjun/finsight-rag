@@ -2,7 +2,7 @@
 
 FinSight is an evolving portfolio project for researching public-company filings with evidence-backed answers. The project is being developed in six staged modules, starting with retrieval quality and progressing toward provider reliability, controlled workflows, tenant security, observability, and deployment.
 
-> **Current state:** Modules 1–3 are implemented: retrieval workbench and evaluation (Module 1), local-first multi-provider AI gateway (Module 2), and bounded agent runtime with optional PostgreSQL durable run storage (Module 3). This remains a portfolio project, not a production-ready financial research service; see [current state](docs/CURRENT_STATE.md) and the module-specific status documents for limitations.
+> **Current state:** Modules 1–4 are implemented on the current feature branch: retrieval workbench and evaluation (Module 1), local-first multi-provider AI gateway (Module 2), bounded agent runtime with PostgreSQL durable run storage (Module 3), and multi-tenant enterprise authentication, RBAC, private documents, quotas, and audit logging (Module 4). See [current state](docs/CURRENT_STATE.md) and the module-specific guides for limitations.
 
 ## Product goal
 
@@ -28,7 +28,9 @@ Each module has a problem statement, bounded scope, learning outcomes, and evide
 - [Module 1 detailed retrieval plan](docs/modules/MODULE_1_ADVANCED_RETRIEVAL.md)
 - [Module 2 gateway plan and implementation](docs/modules/MODULE_2_MULTI_PROVIDER_GATEWAY.md)
 - [Module 3 controlled agent runtime](docs/modules/MODULE_3_CONTROLLED_AGENT_RUNTIME.md)
+- [Module 4 enterprise backend](docs/modules/MODULE_4_ENTERPRISE_BACKEND.md)
 - [Module 3 feature specification](specs/004-controlled-agent-runtime/spec.md)
+- [Module 4 feature specification](specs/005-enterprise-backend/spec.md)
 - [Current implementation assessment](docs/CURRENT_STATE.md)
 - [CI, pull request, and branch rules guide](docs/CI_AND_PULL_REQUESTS.md)
 - [Industry landscape](docs/INDUSTRY_LANDSCAPE.md)
@@ -129,3 +131,9 @@ npm run build
 The Agent Runtime tab offers read-only financial research and filing comparison. It records each run's trace, retrieved evidence, deterministic calculation results, and grounded response. Server-side policy allows only filing retrieval and the named calculator tools; the model cannot add tools. Runs have limits on scopes, passages, steps, and execution time.
 
 For durable run history and idempotency across API restarts, set `AGENT_RUN_DATABASE_URL` for native runs (or `DOCKER_AGENT_RUN_DATABASE_URL` for Docker Compose) to a PostgreSQL database URL; leaving it empty keeps runs in process-local memory. See the [Module 3 guide](docs/modules/MODULE_3_CONTROLLED_AGENT_RUNTIME.md) and Spec Kit documents ([spec](specs/004-controlled-agent-runtime/spec.md), [plan](specs/004-controlled-agent-runtime/plan.md), [data model](specs/004-controlled-agent-runtime/data-model.md), [research](specs/004-controlled-agent-runtime/research.md), [quickstart](specs/004-controlled-agent-runtime/quickstart.md)) for behavior and current limitations.
+
+## Enterprise Backend (Module 4)
+
+Module 4 adds optional opt-in multi-tenant authentication (`AUTH_ENABLED=true`), RBAC (`viewer`, `analyst`, `admin`), API keys, private tenant document ownership alongside the shared public SEC corpus, daily org quotas (`retrieval`, `chat`, `agent_run`), org-scoped agent runs & retention purging, sanitized audit logging, and the React Sign-in + Workspace Admin panels. All PostgreSQL tables live in the single `finsight` database (`ENTERPRISE_DATABASE_URL`, falling back to `AGENT_RUN_DATABASE_URL`).
+
+See [Module 4 Enterprise Backend](docs/modules/MODULE_4_ENTERPRISE_BACKEND.md) and `scripts/bootstrap_enterprise.py` to seed an organization and initial credentials.

@@ -29,6 +29,11 @@ services:
       AI_DEFAULT_PROVIDER: ${AI_DEFAULT_PROVIDER:-ollama}
       # Durable agent-run storage on the host's PostgreSQL. Empty = process-local memory.
       AGENT_RUN_DATABASE_URL: ${DOCKER_AGENT_RUN_DATABASE_URL:-}
+      # Module 4 Enterprise auth & governance
+      AUTH_ENABLED: ${AUTH_ENABLED:-false}
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:-}
+      AUTH_JWT_TTL_SECONDS: ${AUTH_JWT_TTL_SECONDS:-28800}
+      ENTERPRISE_DATABASE_URL: ${DOCKER_ENTERPRISE_DATABASE_URL:-${DOCKER_AGENT_RUN_DATABASE_URL:-}}
     ports:
       - "127.0.0.1:8001:8000"
     volumes:

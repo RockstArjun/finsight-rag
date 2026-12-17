@@ -2,10 +2,21 @@
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Callable
 
 from finsight.retrieval.entity_extraction import decompose_query, extract_query_entities
-from finsight.retrieval.filters import build_filters
+from finsight.retrieval.filters import build_filters, strip_reserved_filters, visibility_matches
+
+
+def _accepts_kwarg(fn: Callable, kwarg: str) -> bool:
+    try:
+        sig = inspect.signature(fn)
+    except (TypeError, ValueError):
+        return False
+    return kwarg in sig.parameters or any(
+        param.kind == inspect.Parameter.VAR_KEYWORD for param in sig.parameters.values()
+    )
 
 
 class HybridRetriever:
@@ -25,6 +36,7 @@ class HybridRetriever:
         candidate_k: int | None = None,
         reranker=None,
         context_expander: Callable[[list[dict]], list[dict]] | None = None,
+        tenant_id: str | None = None,
     ) -> list[dict]:
         if not query or not query.strip():
             return []
@@ -39,7 +51,8 @@ class HybridRetriever:
         # entity/period constraints inferred from the query. Comparisons are
         # searched as separately scoped subqueries and merged by best rank.
         inferred = extract_query_entities(query)
-        effective_filters = build_filters({**inferred, **(filters or {})})
+        safe_filters = strip_reserved_filters(filters)
+        effective_filters = build_filters({**inferred, **safe_filters})
         subqueries = decompose_query(query, effective_filters)
         if len(subqueries) > 1:
             merged: dict[str, dict] = {}
@@ -52,6 +65,7 @@ class HybridRetriever:
                     candidate_k=candidate_k,
                     reranker=reranker,
                     context_expander=None,
+                    tenant_id=tenant_id,
                 )
                 ranked_ids = []
                 for item in part:
@@ -87,26 +101,56 @@ class HybridRetriever:
             )
         filters = effective_filters
 
+        dense_kwargs = (
+            {"tenant_id": tenant_id}
+            if _accepts_kwarg(self.vector_store.similarity_search, "tenant_id")
+            else {}
+        )
+        sparse_kwargs = (
+            {"tenant_id": tenant_id}
+            if _accepts_kwarg(self.bm25_index.search, "tenant_id")
+            else {}
+        )
+
         if mode == "dense":
             results = self._annotate(
-                self.vector_store.similarity_search(query, k=candidate_k, filters=filters), "dense"
+                self.vector_store.similarity_search(
+                    query, k=candidate_k, filters=filters, **dense_kwargs
+                ),
+                "dense",
             )
         elif mode == "sparse":
             results = self._annotate(
-                self.bm25_index.search(query, k=candidate_k, filters=filters), "sparse"
+                self.bm25_index.search(
+                    query, k=candidate_k, filters=filters, **sparse_kwargs
+                ),
+                "sparse",
             )
         else:
-            dense = self.vector_store.similarity_search(query, k=candidate_k, filters=filters)
-            sparse = self.bm25_index.search(query, k=candidate_k, filters=filters)
+            dense = self.vector_store.similarity_search(
+                query, k=candidate_k, filters=filters, **dense_kwargs
+            )
+            sparse = self.bm25_index.search(
+                query, k=candidate_k, filters=filters, **sparse_kwargs
+            )
             results = self._reciprocal_rank_fusion([dense, sparse])
             if mode == "reranked":
                 if reranker is None:
                     raise ValueError("reranker is required for reranked mode")
                 results = reranker.rerank(query, results)
 
+        # Defense in depth: guarantee private chunks never cross tenant boundaries.
+        results = [
+            item
+            for item in results
+            if visibility_matches(item.get("metadata") or {}, tenant_id)
+        ]
         results = results[: self.top_k]
         if context_expander is not None and results:
-            results = context_expander(results)
+            expander_kwargs = (
+                {"tenant_id": tenant_id} if _accepts_kwarg(context_expander, "tenant_id") else {}
+            )
+            results = context_expander(results, **expander_kwargs)
         return results
 
     @staticmethod

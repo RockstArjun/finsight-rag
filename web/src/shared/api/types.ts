@@ -40,6 +40,105 @@ export type Health = {
   bm25: string
   snapshot_id?: string | null
   agent_run_store?: string | null
+  auth_enabled?: boolean
+  enterprise_store?: string
+}
+
+export type Role = 'viewer' | 'analyst' | 'admin'
+
+export type Principal = {
+  org_id: string
+  org_slug: string
+  org_name: string
+  role: Role
+  auth_type: 'jwt' | 'api_key' | 'local'
+  user_id?: string | null
+  email?: string | null
+  key_id?: string | null
+}
+
+export type LoginResponse = {
+  access_token: string
+  token_type: 'bearer'
+  expires_in: number
+  principal: Principal
+}
+
+export type ApiKeyRecord = {
+  key_id: string
+  org_id: string
+  name: string
+  key_prefix: string
+  role: Role
+  expires_at?: number | null
+  revoked_at?: number | null
+  last_used_at?: number | null
+  created_at: number
+}
+
+export type CreateApiKeyResponse = {
+  key: ApiKeyRecord
+  raw_key: string
+}
+
+export type RotateApiKeyResponse = {
+  revoked_key_id: string
+  key: ApiKeyRecord
+  raw_key: string
+}
+
+export type PrivateDocument = {
+  document_id: string
+  org_id: string
+  title: string
+  filename: string
+  ticker?: string | null
+  doc_type: string
+  checksum: string
+  chunk_count: number
+  status: string
+  created_at: number
+  updated_at: number
+}
+
+export type DeletePrivateDocumentResponse = {
+  document_id: string
+  status: string
+  chunks_removed: number
+}
+
+export type QuotaStatus = {
+  org_id: string
+  usage_date: string
+  limits: {
+    retrieval: number
+    chat: number
+    agent_run: number
+  }
+  used: {
+    retrieval: number
+    chat: number
+    agent_run: number
+  }
+  agent_run_retention_days: number
+}
+
+export type PurgeRunsResponse = {
+  purged_count: number
+  cutoff: string
+}
+
+export type AuditEvent = {
+  event_id: string
+  org_id?: string | null
+  actor_type: string
+  actor_id: string
+  action: string
+  resource_type: string
+  resource_id?: string | null
+  outcome: string
+  metadata: Record<string, unknown>
+  created_at: number
 }
 
 export type Evaluation = {

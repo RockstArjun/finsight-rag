@@ -1,9 +1,28 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup } from '@testing-library/react'
-import { getHealth, search, streamResearchChat } from './client'
+import { clearAuthSession, getAuthToken, setAuthToken } from './authStorage'
+import {
+  createApiKey,
+  deletePrivateDocument,
+  getAuthMe,
+  getHealth,
+  getQuotas,
+  listApiKeys,
+  listAuditEvents,
+  listPrivateDocuments,
+  login,
+  purgeAgentRuns,
+  revokeApiKey,
+  rotateApiKey,
+  search,
+  streamResearchChat,
+  updateQuotas,
+  uploadPrivateDocument,
+} from './client'
 
 afterEach(() => {
   cleanup()
+  clearAuthSession()
   vi.unstubAllGlobals()
 })
 
@@ -77,5 +96,40 @@ describe('typed API client', () => {
       ),
     ).rejects.toThrow('Research chat failed')
     expect(fetchMock.mock.calls[0][1].signal).toBe(controller.signal)
+  })
+
+  it('attaches bearer token, exposes enterprise endpoints, and clears session on 401', async () => {
+    setAuthToken('jwt-abc')
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({}) })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await login('a@b.com', 'pw')
+    await getAuthMe()
+    await listApiKeys()
+    await createApiKey('ci', 'analyst', 30)
+    await rotateApiKey('k1')
+    await revokeApiKey('k1')
+    await listPrivateDocuments()
+    await uploadPrivateDocument({ title: 'T', filename: 'f.txt', content: 'long enough text here' })
+    await deletePrivateDocument('d1')
+    await getQuotas()
+    await updateQuotas({ daily_retrieval_limit: 99 })
+    await purgeAgentRuns(7)
+    await listAuditEvents(25, 'api_key.create')
+
+    expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer jwt-abc')
+    expect(fetchMock.mock.calls[8][0]).toBe('/api/v1/admin/documents/d1')
+    expect(fetchMock.mock.calls[8][1].method).toBe('DELETE')
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 401,
+        json: async () => ({ detail: 'Invalid token' }),
+      }),
+    )
+    await expect(getAuthMe()).rejects.toThrow('Invalid token')
+    expect(getAuthToken()).toBeNull()
   })
 })

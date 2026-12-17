@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import functools
+import hashlib
+import inspect
 import json
 import os
 import time
@@ -15,6 +18,15 @@ from datetime import UTC, datetime
 from pathlib import Path
 from threading import Lock
 
+from finsight.api.auth import (
+    auth_enabled,
+    enterprise_store_status,
+    get_enterprise_service,
+)
+from finsight.enterprise.chunking import chunk_private_document
+from finsight.enterprise.models import Principal
+from finsight.retrieval.filters import strip_reserved_filters
+
 _stack = None
 _stack_lock = Lock()
 _reranker_model = None
@@ -25,6 +37,50 @@ _evaluation_job: dict = {"job_id": None, "status": "idle", "progress": {"complet
 _agent_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="finsight-agent")
 _agent_store = None
 _agent_store_lock = Lock()
+
+
+def _enterprise_enforcement_active(principal: Principal | None) -> bool:
+    return auth_enabled() or (principal is not None and principal.auth_type != "local")
+
+
+def _resolve_tenant_id(principal: Principal | None) -> str | None:
+    if principal is None or principal.org_id == "__local__":
+        return None
+    return principal.org_id
+
+
+def _accepts_kwarg(fn, kwarg: str) -> bool:
+    try:
+        sig = inspect.signature(fn)
+    except (TypeError, ValueError):
+        return False
+    return kwarg in sig.parameters or any(
+        param.kind == inspect.Parameter.VAR_KEYWORD for param in sig.parameters.values()
+    )
+
+
+def _best_effort_audit(
+    principal: Principal | None,
+    *,
+    action: str,
+    resource_type: str,
+    resource_id: str | None = None,
+    outcome: str = "allowed",
+    metadata: dict | None = None,
+) -> None:
+    if not _enterprise_enforcement_active(principal):
+        return
+    try:
+        get_enterprise_service().record_audit(
+            principal,
+            action=action,
+            resource_type=resource_type,
+            resource_id=resource_id,
+            outcome=outcome,  # type: ignore[arg-type]
+            metadata=metadata,
+        )
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _get_agent_store():
@@ -72,7 +128,12 @@ def agent_run_store_status() -> str:
         return f"unavailable: {type(exc).__name__}"
 
 
-def start_agent_run(payload: dict, idempotency_key: str) -> dict:
+def start_agent_run(
+    payload: dict,
+    idempotency_key: str,
+    *,
+    principal: Principal | None = None,
+) -> dict:
     from finsight.llm.config import load_gateway_config
     from finsight.llm.gateway import create_gateway
     from finsight.llm.types import ChatMessage, ChatRequest
@@ -91,10 +152,41 @@ def start_agent_run(payload: dict, idempotency_key: str) -> dict:
         deadline_seconds=payload.get("deadline_seconds", 120),
     )
     store = _get_agent_store()
-    run, created = store.create(run_request, idempotency_key)
+    org_id = principal.org_id if principal is not None else "__local__"
+    user_id = principal.user_id if principal is not None else None
+    if _enterprise_enforcement_active(principal):
+        run_request.validate()
+        if not idempotency_key or len(idempotency_key) > 128:
+            raise ValueError("idempotency key must contain 1–128 characters")
+        existing = store._find_existing(idempotency_key, org_id=org_id)
+        if existing is None:
+            assert principal is not None
+            get_enterprise_service().consume_quota(principal, "agent_run")
+    run, created = store.create(run_request, idempotency_key, org_id=org_id, user_id=user_id)
     if created:
+        _best_effort_audit(
+            principal,
+            action="agent.run.create",
+            resource_type="agent_run",
+            resource_id=run.run_id,
+            metadata={"workflow": run_request.workflow, "mode": run_request.mode},
+        )
+
         def retrieve(query: str, mode: str, top_k: int, filters: dict) -> dict:
-            return search(query, mode, top_k, max(24, top_k * 3), filters)
+            candidate_k = max(24, top_k * 3)
+            if _accepts_kwarg(search, "principal") and _accepts_kwarg(search, "consume_quota"):
+                return search(
+                    query,
+                    mode,
+                    top_k,
+                    candidate_k,
+                    filters,
+                    principal=principal,
+                    consume_quota=False,
+                )
+            if _enterprise_enforcement_active(principal):
+                raise RuntimeError("Search service does not support tenant scoping.")
+            return search(query, mode, top_k, candidate_k, filters)
 
         def synthesize(request, evidence, calculations, deadline):
             from dataclasses import replace as replace_config
@@ -152,14 +244,39 @@ def start_agent_run(payload: dict, idempotency_key: str) -> dict:
     return run.snapshot()
 
 
-def get_agent_run(run_id: str) -> dict | None:
-    run = _get_agent_store().get(run_id)
+def get_agent_run(run_id: str, *, principal: Principal | None = None) -> dict | None:
+    scoped_org = principal.org_id if _enterprise_enforcement_active(principal) and principal else None
+    run = _get_agent_store().get(run_id, org_id=scoped_org)
     return run.snapshot() if run else None
 
 
-def cancel_agent_run(run_id: str) -> dict | None:
-    run = _get_agent_store().cancel(run_id)
+def cancel_agent_run(run_id: str, *, principal: Principal | None = None) -> dict | None:
+    scoped_org = principal.org_id if _enterprise_enforcement_active(principal) and principal else None
+    run = _get_agent_store().cancel(run_id, org_id=scoped_org)
+    if run is not None:
+        _best_effort_audit(
+            principal,
+            action="agent.run.cancel",
+            resource_type="agent_run",
+            resource_id=run.run_id,
+        )
     return run.snapshot() if run else None
+
+
+def purge_org_agent_runs(principal: Principal, *, older_than_days: int | None = None) -> dict:
+    svc = get_enterprise_service()
+    days = older_than_days if older_than_days is not None else svc.get_retention_days(principal)
+    cutoff_epoch = time.time() - (days * 86_400)
+    cutoff_iso = datetime.fromtimestamp(cutoff_epoch, tz=UTC).isoformat()
+    purged = _get_agent_store().purge_expired(principal.org_id, cutoff_epoch)
+    _best_effort_audit(
+        principal,
+        action="agent.runs.purge",
+        resource_type="agent_run",
+        resource_id=principal.org_id,
+        metadata={"purged_count": purged, "older_than_days": days},
+    )
+    return {"purged_count": purged, "cutoff": cutoff_iso}
 
 
 def _build_stack():
@@ -190,29 +307,126 @@ def get_stack():
 
 
 def search(
-    query: str, mode: str, top_k: int, candidate_k: int, filters: dict, expand_context: bool = False
+    query: str,
+    mode: str,
+    top_k: int,
+    candidate_k: int,
+    filters: dict,
+    expand_context: bool = False,
+    *,
+    principal: Principal | None = None,
+    consume_quota: bool = True,
 ) -> dict:
+    if consume_quota and _enterprise_enforcement_active(principal) and principal is not None:
+        get_enterprise_service().consume_quota(principal, "retrieval")
+    clean_filters = strip_reserved_filters(filters)
+    tenant_id = _resolve_tenant_id(principal)
     retriever, index, _ = get_stack()
     started = time.perf_counter()
     reranker = get_reranker(top_k) if mode == "reranked" else None
-    expander = retriever.vector_store.expand_parent_context if expand_context else None
+    expander = None
+    if expand_context:
+        raw_expander = retriever.vector_store.expand_parent_context
+        expander = (
+            functools.partial(raw_expander, tenant_id=tenant_id)
+            if _accepts_kwarg(raw_expander, "tenant_id")
+            else raw_expander
+        )
+    retrieve_kwargs = (
+        {"tenant_id": tenant_id} if _accepts_kwarg(retriever.retrieve, "tenant_id") else {}
+    )
     results = retriever.retrieve(
         query,
-        filters=filters,
+        filters=clean_filters,
         mode=mode,
         candidate_k=candidate_k,
         reranker=reranker,
         context_expander=expander,
+        **retrieve_kwargs,
     )
     elapsed = (time.perf_counter() - started) * 1000
+    _best_effort_audit(
+        principal,
+        action="retrieval.search",
+        resource_type="retrieval",
+        metadata={"mode": mode, "top_k": top_k, "result_count": len(results[:top_k])},
+    )
     return {
         "status": "ok" if results else "empty",
         "query": query,
         "mode": mode,
-        "filters": filters,
+        "filters": clean_filters,
         "results": results[:top_k],
         "timings_ms": {"retrieval": round(elapsed, 2)},
         "snapshot_id": index.manifest.get("snapshot_id"),
+    }
+
+
+def ingest_private_document(
+    *,
+    title: str,
+    filename: str,
+    content: str,
+    ticker: str | None,
+    doc_type: str,
+    principal: Principal,
+) -> dict:
+    document_id = str(uuid.uuid4())
+    checksum = hashlib.sha256(content.encode("utf-8")).hexdigest()
+    chunks = chunk_private_document(
+        org_id=principal.org_id,
+        document_id=document_id,
+        title=title,
+        filename=filename,
+        content=content,
+        ticker=ticker,
+        doc_type=doc_type,
+    )
+    retriever, index, _ = get_stack()
+    retriever.vector_store.upsert_private_chunks(chunks)
+    index.add_documents(chunks)
+    try:
+        return get_enterprise_service().create_document_record(
+            principal,
+            document_id=document_id,
+            title=title,
+            filename=filename,
+            ticker=ticker,
+            doc_type=doc_type,
+            checksum=checksum,
+            chunk_count=len(chunks),
+        )
+    except Exception:
+        # Roll back vector/BM25 indexes if metadata persistence fails.
+        try:
+            retriever.vector_store.delete_by_document_id(principal.org_id, document_id)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            index.remove_by_document_id(principal.org_id, document_id)
+        except Exception:  # noqa: BLE001
+            pass
+        raise
+
+
+def delete_private_document(*, document_id: str, principal: Principal) -> dict | None:
+    retriever, index, _ = get_stack()
+
+    def _cleanup() -> int:
+        vector_removed = retriever.vector_store.delete_by_document_id(
+            principal.org_id, document_id
+        )
+        bm25_removed = index.remove_by_document_id(principal.org_id, document_id)
+        return max(int(vector_removed), int(bm25_removed))
+
+    deleted = get_enterprise_service().delete_document(principal, document_id, _cleanup)
+    if deleted is None:
+        return None
+    doc, chunks_removed = deleted
+    return {
+        "document_id": doc.document_id,
+        "status": "deleted",
+        "chunks_removed": chunks_removed,
     }
 
 
@@ -231,17 +445,24 @@ def get_reranker(top_k: int):
 
 def health() -> dict:
     collection = os.getenv("QDRANT_COLLECTION", "finsight_filings")
+    auth_flag = auth_enabled()
+    ent_status = enterprise_store_status()
     try:
         retriever, index, _ = get_stack()
         count = retriever.vector_store.count()
+        overall = "ok"
+        if auth_flag and ent_status.startswith("unavailable"):
+            overall = "degraded"
         return {
-            "status": "ok",
+            "status": overall,
             "qdrant": "connected",
             "collection": collection,
             "corpus_count": count,
             "bm25": "loaded",
             "snapshot_id": index.manifest.get("snapshot_id"),
             "agent_run_store": agent_run_store_status(),
+            "auth_enabled": auth_flag,
+            "enterprise_store": ent_status,
         }
     except Exception as exc:  # noqa: BLE001 - report dependency failures as degraded health.
         return {
@@ -252,6 +473,8 @@ def health() -> dict:
             "bm25": "unavailable",
             "snapshot_id": None,
             "agent_run_store": agent_run_store_status(),
+            "auth_enabled": auth_flag,
+            "enterprise_store": ent_status,
         }
 
 
@@ -324,29 +547,53 @@ def evaluation_queries() -> list[dict]:
     return _evaluation_store().list_queries()
 
 
-def evaluation_query_candidates(query_id: str, mode: str = "hybrid", top_k: int = 10) -> dict:
+def evaluation_query_candidates(
+    query_id: str,
+    mode: str = "hybrid",
+    top_k: int = 10,
+    *,
+    principal: Principal | None = None,
+) -> dict:
     row = _evaluation_store().get_query(query_id)
-    return search(
-        row["question"],
-        mode,
-        top_k,
-        max(24, top_k * 3),
-        row.get("filters") or {},
-        False,
-    )
+    candidate_k = max(24, top_k * 3)
+    if _accepts_kwarg(search, "principal") and _accepts_kwarg(search, "consume_quota"):
+        return search(
+            row["question"],
+            mode,
+            top_k,
+            candidate_k,
+            row.get("filters") or {},
+            False,
+            principal=principal,
+            consume_quota=False,
+        )
+    return search(row["question"], mode, top_k, candidate_k, row.get("filters") or {}, False)
 
 
 def save_evaluation_judgments(
-    query_id: str, evidence_grades: dict[str, int], *, complete: bool, notes: str = ""
+    query_id: str,
+    evidence_grades: dict[str, int],
+    *,
+    complete: bool,
+    notes: str = "",
+    principal: Principal | None = None,
 ) -> dict:
     _, index, _ = get_stack()
-    return _evaluation_store().save_judgments(
+    saved = _evaluation_store().save_judgments(
         query_id,
         evidence_grades,
         complete=complete,
         notes=notes,
         valid_evidence_ids=set(index.chunk_ids),
     )
+    _best_effort_audit(
+        principal,
+        action="evaluation.judgment.save",
+        resource_type="evaluation_query",
+        resource_id=query_id,
+        metadata={"complete": complete, "grade_count": len(evidence_grades)},
+    )
+    return saved
 
 
 def evaluation_job_status() -> dict:
@@ -407,7 +654,12 @@ def _run_evaluation_job(job_id: str, modes: list[str], candidate_k: int) -> None
             )
 
 
-def start_evaluation(modes: list[str], candidate_k: int) -> dict:
+def start_evaluation(
+    modes: list[str],
+    candidate_k: int,
+    *,
+    principal: Principal | None = None,
+) -> dict:
     with _evaluation_lock:
         if _evaluation_job.get("status") in {"queued", "running"}:
             raise RuntimeError("An evaluation run is already in progress.")
@@ -424,6 +676,13 @@ def start_evaluation(modes: list[str], candidate_k: int) -> dict:
             error=None,
         )
         _evaluation_executor.submit(_run_evaluation_job, job_id, list(modes), candidate_k)
+        _best_effort_audit(
+            principal,
+            action="evaluation.run.start",
+            resource_type="evaluation_job",
+            resource_id=job_id,
+            metadata={"modes": modes, "candidate_k": candidate_k},
+        )
         return {**_evaluation_job, "progress": dict(_evaluation_job["progress"])}
 
 
@@ -503,9 +762,27 @@ def _chat_context(evidence: list[dict]) -> str:
     return "\n\n".join(sections)
 
 
+def prepare_research_chat(*, principal: Principal | None = None) -> None:
+    if _enterprise_enforcement_active(principal) and principal is not None:
+        get_enterprise_service().consume_quota(principal, "chat")
+        _best_effort_audit(
+            principal,
+            action="gateway.chat",
+            resource_type="gateway",
+        )
+
+
 async def stream_research_chat(
-    *, query: str, provider_id: str, model_id: str, mode: str, filters: dict,
-    top_k: int, max_output_tokens: int, deadline_seconds: float,
+    *,
+    query: str,
+    provider_id: str,
+    model_id: str,
+    mode: str,
+    filters: dict,
+    top_k: int,
+    max_output_tokens: int,
+    deadline_seconds: float,
+    principal: Principal | None = None,
 ):
     """Yield retrieval, streamed text, and terminal metadata as safe event dictionaries."""
     from finsight.llm.config import load_gateway_config
@@ -513,9 +790,26 @@ async def stream_research_chat(
     from finsight.llm.types import ChatMessage, ChatRequest, ErrorCategory, ProviderError
 
     try:
-        result = await asyncio.to_thread(
-            search, query, mode, top_k, max(24, top_k * 3), filters, False
-        )
+        candidate_k = max(24, top_k * 3)
+        if _accepts_kwarg(search, "principal") and _accepts_kwarg(search, "consume_quota"):
+            search_call = functools.partial(
+                search,
+                query,
+                mode,
+                top_k,
+                candidate_k,
+                filters,
+                False,
+                principal=principal,
+                consume_quota=False,
+            )
+        else:
+            if _enterprise_enforcement_active(principal):
+                raise RuntimeError("Search service does not support tenant scoping.")
+            search_call = functools.partial(
+                search, query, mode, top_k, candidate_k, filters, False
+            )
+        result = await asyncio.to_thread(search_call)
         evidence = result["results"]
         yield {
             "type": "retrieval",

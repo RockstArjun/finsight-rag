@@ -44,6 +44,8 @@ class HealthResponse(BaseModel):
     bm25: str
     snapshot_id: str | None = None
     agent_run_store: str | None = None
+    auth_enabled: bool = False
+    enterprise_store: str = "disabled"
 
 
 class EvaluationStatus(BaseModel):
@@ -169,6 +171,8 @@ class AgentRunResponse(BaseModel):
     workflow: str
     query: str
     status: Literal["queued", "running", "retrieving", "synthesizing", "completed", "failed", "cancelled"]
+    org_id: str | None = None
+    user_id: str | None = None
     trace: list[dict[str, Any]] = Field(default_factory=list)
     evidence: list[dict[str, Any]] = Field(default_factory=list)
     calculations: list[dict[str, Any]] = Field(default_factory=list)
@@ -176,3 +180,128 @@ class AgentRunResponse(BaseModel):
     error: str | None = None
     created_at: float
     updated_at: float
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class PrincipalResponse(BaseModel):
+    org_id: str
+    org_slug: str
+    org_name: str
+    role: Literal["viewer", "analyst", "admin"]
+    auth_type: Literal["jwt", "api_key", "local"]
+    user_id: str | None = None
+    email: str | None = None
+    key_id: str | None = None
+
+
+class LoginResponse(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    expires_in: int
+    principal: PrincipalResponse
+
+
+class AuthMeResponse(BaseModel):
+    principal: PrincipalResponse
+
+
+class ApiKeyPublicResponse(BaseModel):
+    key_id: str
+    org_id: str
+    name: str
+    key_prefix: str
+    role: Literal["viewer", "analyst", "admin"]
+    expires_at: float | None = None
+    revoked_at: float | None = None
+    last_used_at: float | None = None
+    created_at: float
+
+
+class CreateApiKeyRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    role: Literal["viewer", "analyst", "admin"] = "analyst"
+    expires_in_days: int | None = Field(default=None, ge=1, le=3650)
+
+
+class CreateApiKeyResponse(BaseModel):
+    key: ApiKeyPublicResponse
+    raw_key: str
+
+
+class RotateApiKeyResponse(BaseModel):
+    revoked_key_id: str
+    key: ApiKeyPublicResponse
+    raw_key: str
+
+
+class RevokeApiKeyResponse(BaseModel):
+    key: ApiKeyPublicResponse
+
+
+class PrivateDocumentResponse(BaseModel):
+    document_id: str
+    org_id: str
+    title: str
+    filename: str
+    ticker: str | None = None
+    doc_type: str
+    checksum: str
+    chunk_count: int
+    status: str
+    created_at: float
+    updated_at: float
+
+
+class CreatePrivateDocumentRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    filename: str = Field(min_length=1, max_length=200)
+    content: str = Field(min_length=10, max_length=250_000)
+    ticker: str | None = Field(default=None, max_length=16)
+    doc_type: str = Field(default="PRIVATE_FILING", min_length=1, max_length=40)
+
+
+class DeletePrivateDocumentResponse(BaseModel):
+    document_id: str
+    status: str
+    chunks_removed: int
+
+
+class QuotaStatusResponse(BaseModel):
+    org_id: str
+    usage_date: str
+    limits: dict[str, int]
+    used: dict[str, int]
+    agent_run_retention_days: int
+
+
+class UpdateQuotaRequest(BaseModel):
+    daily_retrieval_limit: int | None = Field(default=None, ge=1, le=1_000_000)
+    daily_chat_limit: int | None = Field(default=None, ge=1, le=1_000_000)
+    daily_agent_run_limit: int | None = Field(default=None, ge=1, le=1_000_000)
+    agent_run_retention_days: int | None = Field(default=None, ge=1, le=3650)
+
+
+class PurgeRunsRequest(BaseModel):
+    older_than_days: int | None = Field(default=None, ge=0, le=3650)
+
+
+class PurgeRunsResponse(BaseModel):
+    purged_count: int
+    cutoff: str
+
+
+class AuditEventResponse(BaseModel):
+    event_id: str
+    org_id: str | None = None
+    actor_type: str
+    actor_id: str
+    action: str
+    resource_type: str
+    resource_id: str | None = None
+    outcome: str
+    metadata: dict[str, Any] = Field(default_factory=dict)
+    created_at: float

@@ -175,6 +175,8 @@ def test_ping_insert_save_load_find_and_mark_interrupted(monkeypatch):
     updated_dt = datetime.fromtimestamp(1700000005.0, tz=UTC)
     row = (
         uuid.UUID(run_id),
+        "__local__",
+        None,
         request.to_dict(),
         "completed",
         run.trace,
@@ -274,8 +276,17 @@ def test_custom_table_name_and_validation(monkeypatch):
 
     conn.next_fetchone.append(None)
     assert repo.find_by_idempotency_key("k") is None
-    assert "FROM agent_runs_test WHERE idempotency_key" in conn.executed[-1][0]
+    assert "WHERE org_id = %s AND idempotency_key = %s" in conn.executed[-1][0]
 
     repo.mark_interrupted("err")
     assert "UPDATE agent_runs_test" in conn.executed[-1][0]
+
+    def set_purged(cur, _sql, _params):
+        cur.rowcount = 2
+
+    conn.handler = set_purged
+    assert repo.purge_expired("org-1", 1700000000.0) == 2
+    assert "DELETE FROM agent_runs_test" in conn.executed[-1][0]
+    assert repo.load(str(uuid.uuid4()), org_id="org-1") is None
+    assert "AND org_id = %s" in conn.executed[-1][0]
 

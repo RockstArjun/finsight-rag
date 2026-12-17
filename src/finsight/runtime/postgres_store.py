@@ -29,7 +29,9 @@ def _schema_sql(table_name: str) -> str:
     return f"""
 CREATE TABLE IF NOT EXISTS {table_name} (
     run_id            UUID PRIMARY KEY,
-    idempotency_key   TEXT NOT NULL UNIQUE,
+    org_id            TEXT NOT NULL DEFAULT '__local__',
+    user_id           TEXT,
+    idempotency_key   TEXT NOT NULL,
     request_fingerprint TEXT NOT NULL,
     workflow          TEXT NOT NULL,
     request           JSONB NOT NULL,
@@ -45,6 +47,13 @@ CREATE TABLE IF NOT EXISTS {table_name} (
         'queued', 'running', 'retrieving', 'synthesizing', 'completed', 'failed', 'cancelled'
     ))
 );
+ALTER TABLE {table_name} ADD COLUMN IF NOT EXISTS org_id TEXT NOT NULL DEFAULT '__local__';
+ALTER TABLE {table_name} ADD COLUMN IF NOT EXISTS user_id TEXT;
+ALTER TABLE {table_name} DROP CONSTRAINT IF EXISTS {table_name}_idempotency_key_key;
+CREATE UNIQUE INDEX IF NOT EXISTS {table_name}_org_idem_idx
+    ON {table_name} (org_id, idempotency_key);
+CREATE INDEX IF NOT EXISTS {table_name}_org_created_idx
+    ON {table_name} (org_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS {table_name}_status_idx ON {table_name} (status)
     WHERE status NOT IN ('completed', 'failed', 'cancelled');
 CREATE INDEX IF NOT EXISTS {table_name}_created_at_idx ON {table_name} (created_at DESC);
@@ -54,7 +63,7 @@ CREATE INDEX IF NOT EXISTS {table_name}_created_at_idx ON {table_name} (created_
 SCHEMA_SQL = _schema_sql("agent_runs")
 
 _COLUMNS = (
-    "run_id, request, status, trace, evidence, calculations, answer, error, "
+    "run_id, org_id, user_id, request, status, trace, evidence, calculations, answer, error, "
     "created_at, updated_at"
 )
 
@@ -128,15 +137,18 @@ class PostgresRunRepository:
             cur.execute(
                 f"""
                 INSERT INTO {self._table} (
-                    run_id, idempotency_key, request_fingerprint, workflow, request, status,
-                    trace, evidence, calculations, answer, error, created_at, updated_at
-                ) VALUES (%s, %s, %s, %s, %s::jsonb, %s, %s::jsonb, %s::jsonb, %s::jsonb,
+                    run_id, org_id, user_id, idempotency_key, request_fingerprint, workflow,
+                    request, status, trace, evidence, calculations, answer, error,
+                    created_at, updated_at
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s::jsonb, %s::jsonb, %s::jsonb,
                           %s, %s, %s, %s)
-                ON CONFLICT (idempotency_key) DO NOTHING
+                ON CONFLICT (org_id, idempotency_key) DO NOTHING
                 RETURNING run_id
                 """,
                 (
                     run.run_id,
+                    run.org_id,
+                    run.user_id,
                     idempotency_key,
                     fingerprint,
                     run.request.workflow,
@@ -174,22 +186,30 @@ class PostgresRunRepository:
                 ),
             )
 
-    def load(self, run_id: str) -> AgentRun | None:
+    def load(self, run_id: str, org_id: str | None = None) -> AgentRun | None:
         try:
             uuid.UUID(run_id)
         except ValueError:
             return None  # not a UUID, so it cannot exist
         with self._cursor() as cur:
-            cur.execute(f"SELECT {_COLUMNS} FROM {self._table} WHERE run_id = %s", (run_id,))
+            if org_id is not None:
+                cur.execute(
+                    f"SELECT {_COLUMNS} FROM {self._table} WHERE run_id = %s AND org_id = %s",
+                    (run_id, org_id),
+                )
+            else:
+                cur.execute(f"SELECT {_COLUMNS} FROM {self._table} WHERE run_id = %s", (run_id,))
             row = cur.fetchone()
         return self._row_to_run(row) if row else None
 
-    def find_by_idempotency_key(self, idempotency_key: str) -> tuple[AgentRun, str] | None:
+    def find_by_idempotency_key(
+        self, idempotency_key: str, org_id: str = "__local__"
+    ) -> tuple[AgentRun, str] | None:
         with self._cursor() as cur:
             cur.execute(
                 f"SELECT {_COLUMNS}, request_fingerprint FROM {self._table} "
-                "WHERE idempotency_key = %s",
-                (idempotency_key,),
+                "WHERE org_id = %s AND idempotency_key = %s",
+                (org_id, idempotency_key),
             )
             row = cur.fetchone()
         if not row:
@@ -215,6 +235,20 @@ class PostgresRunRepository:
             )
             return cur.rowcount
 
+    def purge_expired(self, org_id: str, older_than_epoch: float) -> int:
+        cutoff = _ts(older_than_epoch)
+        with self._cursor() as cur:
+            cur.execute(
+                f"""
+                DELETE FROM {self._table}
+                 WHERE org_id = %s
+                   AND status IN ('completed', 'failed', 'cancelled')
+                   AND updated_at < %s
+                """,
+                (org_id, cutoff),
+            )
+            return cur.rowcount
+
     def close(self) -> None:
         with self._lock:
             if self._conn is not None:
@@ -223,10 +257,24 @@ class PostgresRunRepository:
 
     @staticmethod
     def _row_to_run(row: tuple) -> AgentRun:
-        (run_id, request, status, trace, evidence, calculations, answer, error, created,
-         updated) = row
+        (
+            run_id,
+            org_id,
+            user_id,
+            request,
+            status,
+            trace,
+            evidence,
+            calculations,
+            answer,
+            error,
+            created,
+            updated,
+        ) = row
         return AgentRun(
             run_id=str(run_id),
+            org_id=org_id or "__local__",
+            user_id=user_id,
             request=RunRequest.from_dict(request),
             status=status,
             trace=list(trace or []),
