@@ -1867,3 +1867,92 @@ select:focus-visible {
 .muted-copy {
   color: var(--ink-muted);
 }
+
+/* Module 5: AI Observability */
+.obs-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.obs-controls select {
+  background: var(--surface-input);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--ink);
+  padding: 8px 12px;
+}
+
+.obs-filter-row {
+  margin-bottom: 14px;
+}
+
+.alert-stack {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.alert-banner {
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--warn-border);
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+
+.stage-bars {
+  display: grid;
+  gap: 10px;
+}
+
+.stage-row {
+  display: grid;
+  grid-template-columns: 110px 1fr 78px;
+  gap: 12px;
+  align-items: center;
+}
+
+.stage-name {
+  font:
+    600 12px 'DM Mono',
+    monospace;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+}
+
+.stage-track {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--surface-input);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.stage-fill {
+  height: 100%;
+  background: var(--accent);
+}
+
+.stage-ms {
+  text-align: right;
+  font:
+    500 12px 'DM Mono',
+    monospace;
+  color: var(--ink-secondary);
+}
+
+.otlp-json {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-input);
+  color: var(--ink-secondary);
+  font:
+    400 12px/1.45 'DM Mono',
+    monospace;
+  max-height: 280px;
+  overflow: auto;
+}

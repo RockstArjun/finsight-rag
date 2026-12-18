@@ -1,5 +1,6 @@
 import type {
   AgentRun,
+  AlertThresholds,
   ApiKeyRecord,
   AuditEvent,
   CreateApiKeyResponse,
@@ -14,14 +15,18 @@ import type {
   Health,
   JudgmentResult,
   LoginResponse,
+  ObservabilitySummary,
   Principal,
   PrivateDocument,
   PurgeRunsResponse,
+  PurgeTelemetryResponse,
   QuotaStatus,
   RetrievalMode,
   Role,
   RotateApiKeyResponse,
   SearchResponse,
+  TelemetryTrace,
+  TraceDetail,
 } from './types'
 import { getAuthToken, notifyAuthExpired } from './authStorage'
 
@@ -167,6 +172,49 @@ export const listAuditEvents = (limit = 50, action?: string) => {
   if (action && action.trim()) params.set('action', action.trim())
   return request<AuditEvent[]>(`/api/v1/admin/audit?${params.toString()}`)
 }
+
+export const getObservabilitySummary = (hours = 24) =>
+  request<ObservabilitySummary>(`/api/v1/observability/summary?hours=${hours}`)
+
+export const listObservabilityTraces = (
+  filters: {
+    limit?: number
+    status?: string
+    operation?: string
+    correlation_id?: string
+  } = {},
+) => {
+  const params = new URLSearchParams()
+  if (filters.limit) params.set('limit', String(filters.limit))
+  if (filters.status) params.set('status', filters.status)
+  if (filters.operation) params.set('operation', filters.operation)
+  if (filters.correlation_id) params.set('correlation_id', filters.correlation_id)
+  const qs = params.toString()
+  return request<TelemetryTrace[]>(`/api/v1/observability/traces${qs ? `?${qs}` : ''}`)
+}
+
+export const getObservabilityTrace = (traceId: string) =>
+  request<TraceDetail>(`/api/v1/observability/traces/${encodeURIComponent(traceId)}`)
+
+export const getObservabilityTraceOtlp = (traceId: string) =>
+  request<Record<string, unknown>>(
+    `/api/v1/observability/traces/${encodeURIComponent(traceId)}/otlp`,
+  )
+
+export const updateAlertThresholds = (payload: {
+  max_p95_latency_ms?: number
+  max_error_rate_pct?: number
+  max_fallback_rate_pct?: number
+  min_citation_coverage_pct?: number
+  max_daily_cost_usd?: number
+  retention_days?: number
+}) => request<AlertThresholds>('/api/v1/observability/thresholds', json('PUT', payload))
+
+export const purgeTelemetry = (olderThanDays?: number) =>
+  request<PurgeTelemetryResponse>(
+    '/api/v1/observability/purge',
+    json('POST', olderThanDays !== undefined ? { older_than_days: olderThanDays } : {}),
+  )
 
 export async function streamResearchChat(
   body: {

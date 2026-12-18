@@ -13,6 +13,12 @@ from finsight.enterprise.models import (
     EnterpriseStoreError,
     QuotaExceededError,
 )
+from finsight.observability.context import (
+    new_correlation_id,
+    reset_correlation_id,
+    set_correlation_id,
+)
+from finsight.observability.models import TelemetryStoreError
 from finsight.runtime.errors import RunStorageError
 
 app = FastAPI(title="FinSight Retrieval Lab", version="2.0.0")
@@ -23,8 +29,24 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["*"],
+    expose_headers=["X-Correlation-ID"],
 )
 app.include_router(router)
+
+
+@app.middleware("http")
+async def correlation_id_middleware(request: Request, call_next):
+    incoming = (
+        request.headers.get("X-Correlation-ID") or request.headers.get("X-Request-ID") or ""
+    ).strip()[:128]
+    corr_id = incoming or new_correlation_id()
+    token = set_correlation_id(corr_id)
+    try:
+        response = await call_next(request)
+    finally:
+        reset_correlation_id(token)
+    response.headers["X-Correlation-ID"] = corr_id
+    return response
 
 
 @app.exception_handler(RunStorageError)
@@ -60,3 +82,10 @@ async def enterprise_store_unavailable(
     _request: Request, _exc: EnterpriseStoreError
 ) -> JSONResponse:
     return JSONResponse(status_code=503, content={"detail": "Enterprise storage is unavailable."})
+
+
+@app.exception_handler(TelemetryStoreError)
+async def telemetry_store_unavailable(
+    _request: Request, _exc: TelemetryStoreError
+) -> JSONResponse:
+    return JSONResponse(status_code=503, content={"detail": "Telemetry storage is unavailable."})

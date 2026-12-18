@@ -27,6 +27,9 @@ vi.mock('../features/ai-gateway/AiGatewayPage', () => ({
 vi.mock('../features/admin/AdminPage', () => ({
   AdminPage: () => <h1>Admin feature</h1>,
 }))
+vi.mock('../features/observability/ObservabilityPage', () => ({
+  ObservabilityPage: () => <h1>Observability feature</h1>,
+}))
 
 afterEach(() => {
   cleanup()
@@ -44,6 +47,8 @@ describe('workbench shell', () => {
     expect(screen.getByRole('heading', { name: 'Gateway feature' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /workspace admin/i }))
     expect(screen.getByRole('heading', { name: 'Admin feature' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /observability/i }))
+    expect(screen.getByRole('heading', { name: 'Observability feature' })).toBeInTheDocument()
   })
 
   it('requires login when auth is enabled and restores authenticated workspace on token', async () => {

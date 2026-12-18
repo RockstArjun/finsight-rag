@@ -8,12 +8,13 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from finsight.api import auth, services
+from finsight.api import auth, observability, services
 from finsight.api.main import app
 from finsight.enterprise.repository import InMemoryEnterpriseRepository
 from finsight.enterprise.security import hash_password
 from finsight.enterprise.service import EnterpriseService
 from finsight.indexing.bm25_index import BM25Index
+from finsight.observability import InMemoryTelemetryRepository, ObservabilityService
 from finsight.retrieval.filters import metadata_matches, strip_reserved_filters, visibility_matches
 from finsight.retrieval.hybrid_retriever import HybridRetriever
 from finsight.runtime.engine import AgentRunStore
@@ -123,15 +124,22 @@ class EnterpriseHarness:
 def enterprise_harness(monkeypatch) -> EnterpriseHarness:
     monkeypatch.setenv("AGENT_RUN_DATABASE_URL", "")
     monkeypatch.setenv("ENTERPRISE_DATABASE_URL", "")
+    monkeypatch.setenv("OBSERVABILITY_DATABASE_URL", "")
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")
     monkeypatch.setenv("AUTH_ENABLED", "true")
     jwt_secret = "security-suite-test-secret-key-32bytes-minimum!"
     monkeypatch.setenv("AUTH_JWT_SECRET", jwt_secret)
     auth.reset_enterprise_service()
+    observability.reset_observability_service()
 
     repo = InMemoryEnterpriseRepository()
     enterprise = EnterpriseService(repo, jwt_secret, jwt_ttl_seconds=3600)
     monkeypatch.setattr(auth, "get_enterprise_service", lambda: enterprise)
     monkeypatch.setattr(services, "get_enterprise_service", lambda: enterprise)
+
+    obs_service = ObservabilityService(InMemoryTelemetryRepository())
+    monkeypatch.setattr(observability, "get_observability_service", lambda: obs_service)
+    monkeypatch.setattr(services, "get_observability_service", lambda: obs_service)
 
     run_store = AgentRunStore()
     monkeypatch.setattr(services, "_get_agent_store", lambda: run_store)

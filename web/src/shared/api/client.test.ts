@@ -6,16 +6,22 @@ import {
   deletePrivateDocument,
   getAuthMe,
   getHealth,
+  getObservabilitySummary,
+  getObservabilityTrace,
+  getObservabilityTraceOtlp,
   getQuotas,
   listApiKeys,
   listAuditEvents,
+  listObservabilityTraces,
   listPrivateDocuments,
   login,
   purgeAgentRuns,
+  purgeTelemetry,
   revokeApiKey,
   rotateApiKey,
   search,
   streamResearchChat,
+  updateAlertThresholds,
   updateQuotas,
   uploadPrivateDocument,
 } from './client'
@@ -116,6 +122,12 @@ describe('typed API client', () => {
     await updateQuotas({ daily_retrieval_limit: 99 })
     await purgeAgentRuns(7)
     await listAuditEvents(25, 'api_key.create')
+    await getObservabilitySummary(24)
+    await listObservabilityTraces({ limit: 10, status: 'ok', operation: 'agent.run' })
+    await getObservabilityTrace('trace-1')
+    await getObservabilityTraceOtlp('trace-1')
+    await updateAlertThresholds({ max_p95_latency_ms: 4000 })
+    await purgeTelemetry(30)
 
     expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer jwt-abc')
     expect(fetchMock.mock.calls[8][0]).toBe('/api/v1/admin/documents/d1')

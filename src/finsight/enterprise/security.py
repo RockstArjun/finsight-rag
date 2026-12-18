@@ -61,6 +61,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
             "gateway:chat",
             "agents:read",
             "agents:write",
+            "observability:read",
         }
     ),
     "admin": frozenset(
@@ -75,6 +76,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
             "gateway:chat",
             "agents:read",
             "agents:write",
+            "observability:read",
+            "observability:manage",
             "admin:keys",
             "admin:quotas",
             "admin:audit",

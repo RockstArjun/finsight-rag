@@ -101,6 +101,8 @@ class AgentRun:
     status: RunStatus = "queued"
     org_id: str = "__local__"
     user_id: str | None = None
+    trace_id: str | None = None
+    correlation_id: str | None = None
     trace: list[dict[str, Any]] = field(default_factory=list)
     evidence: list[dict[str, Any]] = field(default_factory=list)
     calculations: list[dict[str, Any]] = field(default_factory=list)
@@ -128,6 +130,8 @@ class AgentRun:
             "run_id": self.run_id,
             "org_id": self.org_id,
             "user_id": self.user_id,
+            "trace_id": self.trace_id,
+            "correlation_id": self.correlation_id,
             "workflow": self.request.workflow,
             "query": self.request.query,
             "status": self.status,

@@ -14,6 +14,7 @@ import { AiGatewayPage } from '../features/ai-gateway/AiGatewayPage'
 import { AgentRuntimePage } from '../features/agent-runtime/AgentRuntimePage'
 import { LoginPage } from '../features/auth/LoginPage'
 import { EvaluationPage } from '../features/evaluation/EvaluationPage'
+import { ObservabilityPage } from '../features/observability/ObservabilityPage'
 import { RetrievalPage } from '../features/retrieval/RetrievalPage'
 
 export default function App() {
@@ -99,6 +100,9 @@ export default function App() {
       {page === 'evaluation' && <EvaluationPage />}
       {page === 'gateway' && <AiGatewayPage />}
       {page === 'agents' && <AgentRuntimePage />}
+      {page === 'observability' && (
+        <ObservabilityPage authEnabled={authEnabled} principal={principal} />
+      )}
       {page === 'admin' && <AdminPage authEnabled={authEnabled} principal={principal} />}
     </AppShell>
   )
