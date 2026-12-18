@@ -1,7 +1,13 @@
 import { motion } from 'framer-motion'
 import type { Evidence } from '../../../shared/api/types'
 
-export function EvidenceList({ evidence }: { evidence: Evidence[] }) {
+export function EvidenceList({
+  evidence,
+  highlightedChunkId,
+}: {
+  evidence: Evidence[]
+  highlightedChunkId?: string | null
+}) {
   if (!evidence.length)
     return (
       <div className="empty-state" role="status">
@@ -12,9 +18,11 @@ export function EvidenceList({ evidence }: { evidence: Evidence[] }) {
     <div className="evidence-list">
       {evidence.map((item, index) => {
         const metadata = item.metadata
+        const highlighted = highlightedChunkId === item.chunk_id
         return (
           <motion.article
-            className="evidence-card"
+            id={`evidence-${item.chunk_id}`}
+            className={`evidence-card ${highlighted ? 'highlighted' : ''}`}
             key={item.chunk_id}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}

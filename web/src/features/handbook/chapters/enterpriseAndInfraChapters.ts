@@ -80,6 +80,15 @@ export const ENTERPRISE_AND_INFRA_CHAPTERS: HandbookChapter[] = [
               "Setting JOB_BACKEND=redis detaches submitted runs from API memory (`finsight-agent` queue) while honoring Postgres cancellations (`AND status != 'cancelled'`).",
             files: ['src/finsight/jobs/queue.py', 'src/finsight/jobs/tasks.py'],
           },
+          {
+            label: 'Interactive Agent Runtime Lab (`/agents`)',
+            detail:
+              'Step through 4 real agent workflows on a clickable state machine diagram (`_ALLOWED_TRANSITIONS`), test `calculate_growth_rate`/`calculate_margin`, and probe server `ALLOWED_TOOLS` enforcement.',
+            files: [
+              'web/src/features/agent-runtime/AgentRuntimePage.tsx',
+              'web/src/features/agent-runtime/agentSim.ts',
+            ],
+          },
         ],
       },
     ],
@@ -127,11 +136,11 @@ export const ENTERPRISE_AND_INFRA_CHAPTERS: HandbookChapter[] = [
 }`,
     },
     tryIt: {
-      title: 'Launch & Trace an Agent Run Live (`/agents`)',
+      title: 'Explore the Controlled Agent Learning Lab (`/agents`)',
       actions: [
-        'Open Agent runtime (`/agents`) signed in as `analyst@acme.com` or `admin@acme.com`.',
-        'Pick Comparison workflow, add `AAPL` and `MSFT` scopes, enable Gross Margin / Growth calculators, and submit.',
-        'Watch each state transition update live—and try clicking Cancel mid-run to verify cooperative interruption!',
+        'Step through `State Machine Replay` (`Research + Math`, `Zero-Evidence Abstention`, `Cooperative Cancel`) and click state nodes to inspect legal `_ALLOWED_TRANSITIONS`.',
+        'Switch to `Calculator & Tool Allowlist` to verify deterministic Python math and confirm unauthorized calls like `run_shell` trigger `PermissionError`.',
+        'Apply a Guided Workflow Preset in Section `01` when signed in to launch a real bounded run and watch the live state diagram trace every phase.',
       ],
     },
     takeaways: [
@@ -219,10 +228,22 @@ export const ENTERPRISE_AND_INFRA_CHAPTERS: HandbookChapter[] = [
             files: ['src/finsight/enterprise/security.py'],
           },
           {
-            label: 'One-Click OTLP JSON Download (`/otlp`)',
+            label: 'One-Click OTLP JSON Download (`/otlp`) & Gantt Waterfall',
             detail:
-              'Every trace in Observability (`/observability`) supports inspecting child span timings visually OR exporting standards-compliant OTLP JSON (`to_otlp_payload`) to share with any OpenTelemetry collector.',
-            files: ['web/src/features/observability/ObservabilityPage.tsx'],
+              'Every trace in Observability (`/observability`) supports inspecting child span timings visually on a Gantt waterfall chart OR exporting standards-compliant OTLP JSON, plus an offline Citation Validator & PII Redaction sandbox.',
+            files: [
+              'web/src/features/observability/ObservabilityPage.tsx',
+              'web/src/features/observability/observabilitySim.ts',
+            ],
+          },
+          {
+            label: 'Interactive RBAC & Multi-Tenant Lab (`/admin`)',
+            detail:
+              'Even in local mode (`AUTH_ENABLED=false`), Workspace Admin (`/admin`) lets learners test all 16 RBAC scopes per role, simulate Qdrant/BM25 cross-tenant blocking between `acme` and `northstar`, and trace SHA-256 key rotation.',
+            files: [
+              'web/src/features/admin/AdminPage.tsx',
+              'web/src/features/admin/enterpriseSim.ts',
+            ],
           },
         ],
       },
@@ -276,11 +297,11 @@ LLM Answer:    "Revenue rose 12% [ID chunk-a1], and guidance [ID hallucinated-99
 Saved result:  valid_citation_count=1, invalid_citation_count=1, citation_coverage=0.5`,
     },
     tryIt: {
-      title: 'Inspect Live Traces in Both FinSight & Jaeger',
+      title: 'Explore Both the Observability & Enterprise Security Labs',
       actions: [
-        'Sign in as `admin@acme.com` and open Observability (`/observability`) to view P50/P95 latency bars and active SLA alert rules.',
-        'Click any trace row to open its nested Span Waterfall and copy or download the OTLP JSON export.',
-        'Open Jaeger UI at http://localhost:16686 and select service `finsight-api` to inspect the exact same trace externally!',
+        'On `/observability` (signed in as `analyst@acme.com` or `admin@acme.com`), test `Hallucinated ID Injected` in the Citation Validator Sandbox, inspect stripped secret keys in PII Redaction, and click any bar in the Gantt Span Waterfall.',
+        'On `/admin` (works both in local mode and signed in as `admin@acme.com`), toggle `Viewer`, `Analyst`, and `Admin` inside the RBAC Permission Tester (`5/16` -> `10/16` -> `16/16` scopes) and switch `Acme Capital` vs `Northstar Research` in the Tenant Isolation Demo.',
+        'Open Jaeger UI at http://localhost:16686 (`finsight-api`) to compare FinSight’s Trace Waterfall side-by-side with full OTLP span exports!',
       ],
     },
     takeaways: [
@@ -303,7 +324,7 @@ Saved result:  valid_citation_count=1, invalid_citation_count=1, citation_covera
       'Think of Spec Kit + Infrastructure Hardening as aerospace blueprints plus pre-flight automated inspections: every new wing begins as a written specification checked against unbreakable Constitution rules, builds inside pinned SHA-256 containers with 0 CVEs, and launches via one repeatable command (`npm run up`).',
     glossary: [
       {
-        term: 'GitHub Spec Kit (`specs/001`..`009`)',
+        term: 'GitHub Spec Kit (`specs/001`..`012`)',
         meaning:
           'Structured AI development workflow: `Constitution` (rules) -> `Specify` (user stories) -> `Plan` & `Research` (architecture) -> `Data Model & Contracts` -> `Tasks` (checklist) -> `Implement + Verify`.',
       },

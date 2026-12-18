@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { motion } from 'framer-motion'
 import {
   getObservabilitySummary,
   getObservabilityTrace,
@@ -13,6 +14,10 @@ import type {
   TelemetryTrace,
   TraceDetail,
 } from '../../shared/api/types'
+import { LearnBanner } from '../../shared/components/LearnBanner'
+import { useSound } from '../../shared/sound/useSound'
+import { ObservabilityLabSandbox } from './components/ObservabilityLabSandbox'
+import { SpanWaterfallChart } from './components/SpanWaterfallChart'
 
 export function ObservabilityPage({
   authEnabled,
@@ -42,6 +47,8 @@ export function ObservabilityPage({
   const [minCitationCov, setMinCitationCov] = useState('50')
   const [maxDailyCost, setMaxDailyCost] = useState('50')
   const [retentionDays, setRetentionDays] = useState('30')
+  const [showLab, setShowLab] = useState(true)
+  const { playClick, playSuccess, playError, playToggle } = useSound()
 
   useEffect(() => {
     if (!canRead) return
@@ -97,6 +104,7 @@ export function ObservabilityPage({
   }
 
   async function handleInspectTrace(traceId: string) {
+    playClick()
     setError(null)
     setOtlpJson(null)
     try {
@@ -104,16 +112,19 @@ export function ObservabilityPage({
       setSelectedDetail(detail)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load trace spans.')
+      playError()
     }
   }
 
   async function handleLoadOtlp(traceId: string) {
+    playClick()
     setError(null)
     try {
       const otlp = await getObservabilityTraceOtlp(traceId)
       setOtlpJson(JSON.stringify(otlp, null, 2))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to export OTLP payload.')
+      playError()
     }
   }
 
@@ -131,9 +142,11 @@ export function ObservabilityPage({
         retention_days: Number(retentionDays),
       })
       setNotice('Alert thresholds and retention policy updated.')
+      playSuccess()
       setRefreshTick((t) => t + 1)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save alert thresholds.')
+      playError()
     }
   }
 
@@ -145,9 +158,11 @@ export function ObservabilityPage({
       setNotice(`Purged ${res.purged_count} expired trace(s) before ${res.cutoff}.`)
       setSelectedDetail(null)
       setOtlpJson(null)
+      playSuccess()
       setRefreshTick((t) => t + 1)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to purge telemetry.')
+      playError()
     }
   }
 
@@ -196,6 +211,58 @@ export function ObservabilityPage({
           {notice}
         </div>
       )}
+
+      <LearnBanner
+        conceptTag="OBSERVABILITY LAB"
+        title="How OpenTelemetry Spans, Redaction & Citation Validation Protect Quality"
+        summary="Production AI tracing records exact timing breakdown across retrieval, reranking, LLM providers, and citation validation (`citation_validator.py`), while `sanitize_telemetry_attributes` drops secrets, tokens, DSNs, and raw user prompts before persisting to PostgreSQL or exporting OTLP JSON to Jaeger."
+        takeaways={[
+          'Query text is never stored in trace tables—only a non-reversible 12-char SHA-256 fingerprint + character count.',
+          'Every `[ID chunk_id]` citation inside an AI response is verified against actually retrieved passages (`citation_coverage`).',
+          'SLA alerts trigger deterministically when p95 latency, error rate, fallback rate, cost, or missing citations cross org thresholds.',
+        ]}
+        codeRefs={[
+          { label: 'context.py', path: 'src/finsight/observability/context.py' },
+          {
+            label: 'citation_validator.py',
+            path: 'src/finsight/observability/citation_validator.py',
+          },
+          { label: 'redaction.py', path: 'src/finsight/observability/redaction.py' },
+        ]}
+      />
+
+      <motion.section
+        className="eval-playground"
+        aria-label="Interactive AI Observability Lab"
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2, ease: 'easeOut' }}
+      >
+        <div className="playground-header">
+          <div>
+            <div className="panel-label">
+              <span>SANDBOX</span> CITATION VALIDATOR, PII REDACTION &amp; WATERFALL
+            </div>
+            <p className="corpus-sub">
+              Test `[ID ...]` citation validation rules, inspect redacted secret keys, or explore
+              multi-span OTel Gantt traces offline.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="corpus-toggle-btn"
+            aria-expanded={showLab}
+            onClick={() => {
+              const next = !showLab
+              playToggle(next)
+              setShowLab(next)
+            }}
+          >
+            {showLab ? 'Hide observability lab' : 'Open observability lab'}
+          </button>
+        </div>
+        {showLab && <ObservabilityLabSandbox />}
+      </motion.section>
 
       {summary && summary.alerts.length > 0 && (
         <div className="alert-stack" role="region" aria-label="Active alerts">
@@ -251,9 +318,12 @@ export function ObservabilityPage({
                   <div key={stage} className="stage-row">
                     <span className="stage-name">{stage}</span>
                     <div className="stage-track">
-                      <div
+                      <motion.div
                         className="stage-fill"
-                        style={{ width: `${Math.min(100, (ms / maxStageMs) * 100)}%` }}
+                        initial={{ scaleX: 0 }}
+                        animate={{ scaleX: Math.min(1, Math.max(0.03, ms / maxStageMs)) }}
+                        transition={{ duration: 0.24, ease: 'easeOut' }}
+                        style={{ transformOrigin: 'left center', width: '100%' }}
                       />
                     </div>
                     <span className="stage-ms">{ms.toFixed(1)} ms</span>
@@ -363,6 +433,10 @@ export function ObservabilityPage({
               View OTLP JSON
             </button>
           </div>
+          <SpanWaterfallChart
+            spans={selectedDetail.spans}
+            totalDurationMs={selectedDetail.trace.duration_ms}
+          />
           <div className="admin-table-wrap">
             <table className="admin-table">
               <thead>

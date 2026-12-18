@@ -366,6 +366,15 @@ Chunk Y (Dense rank 8 only):
               'Retries bounded to safe deterministic failures (e.g., transient connection/5xx before token emission) and switches cleanly to configured fallback, recording every attempt trace.',
             files: ['src/finsight/llm/types.py'],
           },
+          {
+            label: 'Interactive Gateway Lab (`/gateway`)',
+            detail:
+              'Test failover policies, double-billing timeout guards, real `pricing.yaml` token costs, live SSE wire frames, and clickable citation audits completely offline via `gatewaySim.ts`.',
+            files: [
+              'web/src/features/ai-gateway/AiGatewayPage.tsx',
+              'web/src/features/ai-gateway/gatewaySim.ts',
+            ],
+          },
         ],
       },
     ],
@@ -413,11 +422,11 @@ data: {"type": "citations", "cited_ids": ["aapl-10k-42"], "citation_coverage": 1
 data: {"type": "done", "provider": "ollama", "model": "gemma4:12b-mlx", "latency_ms": 1420, "estimated_cost_usd": 0.0}`,
     },
     tryIt: {
-      title: 'Test Grounded Streaming & Provider Catalog',
+      title: 'Explore the AI Gateway Learning Lab (`/gateway`)',
       actions: [
-        'Sign in as `analyst@acme.com` (or use local mode) and open AI research chat (`/gateway`).',
-        'Ask a financial question with mode set to `BM25 (sparse)` if Ollama is stopped—or run `ollama serve` on macOS to stream full local synthesis.',
-        'Switch between providers in the catalog panel to see how latency, token counts, and citation badges update together.',
+        'Test `Rate Limit -> Safe Fallback` vs `Timeout (Double-Billing Guard)` in the offline Policy Simulator and compare real USD query costs in the Token & Cost Estimator.',
+        'Click `Load offline demo stream` (or run a live query when signed in) to inspect the discrete `retrieval` -> `text` -> `complete` SSE Wire Frame Timeline.',
+        'Click any verified citation chip (`✓ chunk_id`) below the grounded response to scroll directly to its supporting SEC filing passage.',
       ],
     },
     takeaways: [

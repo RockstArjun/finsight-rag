@@ -91,4 +91,30 @@ describe('AI gateway page', () => {
       expect(screen.getByRole('button', { name: /retrieve and answer/i })).toBeEnabled(),
     )
   })
+
+  it('simulates double-billing timeout guards, compares token costs, and loads offline demo streams', async () => {
+    render(<AiGatewayPage />)
+    expect(await screen.findByRole('button', { name: /retrieve and answer/i })).toBeInTheDocument()
+
+    // Switch to double-billing guard scenario inside Gateway Lab Sandbox
+    fireEvent.click(screen.getByRole('button', { name: 'Timeout (Double-Billing Guard)' }))
+    expect(screen.getByText(/Billing Safety Lock/)).toBeInTheDocument()
+    expect(screen.getByText('timeout · 30000 ms')).toBeInTheDocument()
+
+    // Toggle Token & Cost Estimator tab
+    fireEvent.click(screen.getByRole('tab', { name: 'Token & Cost Estimator' }))
+    expect(screen.getByText('$0.00000 / query')).toBeInTheDocument()
+    expect(screen.getByText(/reference-rates-2026-12-13-v1/)).toBeInTheDocument()
+
+    // Load offline demo stream without needing Ollama or cloud API keys
+    fireEvent.click(screen.getByRole('button', { name: 'Load offline demo stream' }))
+    expect(
+      await screen.findByText(/SSE Wire Frame Timeline \(4 captured events\)/),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/CITATION AUDIT \(2 \/ 2 verified/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '✓ aapl-10k-2024-c0182' }))
+    expect(screen.getByText(/Services net sales reached \$96,169 million/)).toBeInTheDocument()
+    expect(screen.queryByText(/Module \d|Phase \d/i)).not.toBeInTheDocument()
+  })
 })

@@ -139,4 +139,36 @@ describe('AgentRuntimePage', () => {
     fireEvent.click(screen.getByRole('button', { name: /start research run/i }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Request rejected.')
   })
+
+  it('supports interactive state machine replay, calculator tools, allowlist checks, and presets', async () => {
+    api.getGatewayCatalog.mockResolvedValue({ providers: [] })
+    render(<AgentRuntimePage />)
+
+    // Step forward in State Machine Replay
+    expect(screen.getByText('Phase: queued')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Next step →' }))
+    expect(screen.getByText('Phase: started')).toBeInTheDocument()
+
+    // Switch scenario to Zero-Evidence Abstention and step to abstained
+    fireEvent.click(screen.getByRole('button', { name: 'Zero-Evidence Abstention' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next step →' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next step →' }))
+    expect(screen.getByText('Phase: abstained')).toBeInTheDocument()
+
+    // Inspect a state node directly
+    fireEvent.click(screen.getByRole('button', { name: /04\s*synthesizing/i }))
+    expect(screen.getByText('State: synthesizing')).toBeInTheDocument()
+
+    // Switch to Calculator & Tool Allowlist tab
+    fireEvent.click(screen.getByRole('tab', { name: 'Calculator & Tool Allowlist' }))
+    expect(screen.getByText('25.00%')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'run_shell' }))
+    expect(screen.getByText(/BLOCKED · PermissionError/)).toBeInTheDocument()
+
+    // Apply AAPL vs MSFT guided workflow preset in Section 01
+    fireEvent.click(screen.getByRole('button', { name: 'AAPL vs MSFT Comparison' }))
+    expect(screen.getByRole('combobox', { name: 'Agent workflow' })).toHaveValue('comparison')
+    expect(screen.getByRole('textbox', { name: 'Company tickers' })).toHaveValue('AAPL, MSFT')
+    expect(screen.queryByText(/Module \d|Phase \d/i)).not.toBeInTheDocument()
+  })
 })
