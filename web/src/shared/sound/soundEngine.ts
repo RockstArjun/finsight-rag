@@ -51,25 +51,25 @@ function playTone(
 }
 
 export function playClickSound() {
-  playTone(540, 0.055, 0.032, 'triangle')
+  playTone(540, 0.065, 0.18, 'triangle')
 }
 
 export function playToggleSound(enabled: boolean) {
   if (enabled) {
-    playTone(520, 0.07, 0.035, 'sine', 0)
-    playTone(760, 0.09, 0.03, 'sine', 0.05)
+    playTone(520, 0.08, 0.18, 'sine', 0)
+    playTone(760, 0.11, 0.16, 'sine', 0.055)
   } else {
-    playTone(620, 0.07, 0.032, 'sine', 0)
-    playTone(410, 0.09, 0.028, 'sine', 0.045)
+    playTone(620, 0.08, 0.17, 'sine', 0)
+    playTone(410, 0.11, 0.15, 'sine', 0.05)
   }
 }
 
 export function playSuccessSound() {
-  playTone(587.33, 0.09, 0.032, 'sine', 0)
-  playTone(880, 0.14, 0.034, 'sine', 0.07)
+  playTone(587.33, 0.1, 0.18, 'sine', 0)
+  playTone(880, 0.16, 0.18, 'sine', 0.075)
 }
 
 export function playErrorSound() {
-  playTone(280, 0.1, 0.035, 'triangle', 0)
-  playTone(210, 0.14, 0.032, 'triangle', 0.08)
+  playTone(280, 0.11, 0.2, 'triangle', 0)
+  playTone(210, 0.16, 0.18, 'triangle', 0.085)
 }

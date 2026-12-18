@@ -1,4 +1,4 @@
-# Module 2 — Multi-Provider AI Gateway
+# Multi-Provider AI Gateway Guide
 
 **Status:** Implemented; optional live-provider checks remain opt-in.  
 **Spec Kit:** [spec](../../specs/003-multi-provider-ai-gateway/spec.md) · [plan](../../specs/003-multi-provider-ai-gateway/plan.md) · [tasks](../../specs/003-multi-provider-ai-gateway/tasks.md)
@@ -10,7 +10,7 @@ FinSight has one chat gateway in `src/finsight/llm/`. It normalizes messages, co
 - **Ollama** is the default and continues to use the repository's existing LangChain/Ollama integration.
 - **OpenAI**, **Anthropic**, and **Gemini** are optional adapters. Their SDKs are imported only when selected, and API keys are referenced by environment-variable name.
 - `scripts/hybrid_rag.py` and `scripts/naive_rag_baseline.py` now obtain their chat model through `create_chat_model()`.
-- The Module 1 embeddings wrapper, retrieval API, data format, and frontend are not routed through this chat gateway.
+- The embeddings wrapper, retrieval API, data format, and frontend search controls stay independent of this chat gateway.
 
 ## How to run locally
 

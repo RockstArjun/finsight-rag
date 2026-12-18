@@ -1,4 +1,4 @@
-"""Typed domain models and errors for Module 4 Enterprise Backend."""
+"""Typed domain models and errors for the Enterprise Security & Tenant Governance layer."""
 
 from __future__ import annotations
 

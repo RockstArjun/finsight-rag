@@ -1,6 +1,6 @@
 # FinSight AI — Project Blueprint
 
-> **Historical architecture note:** Sections 4–5 below describe the initial LangGraph/Streamlit/Tavily concept. That unused scaffold (`src/finsight/agents/`, `src/finsight/graph/`, `src/finsight/memory/`, `ui/streamlit_app.py`) was removed in Module 3; the implemented system uses FastAPI + React, Qdrant + BM25 + cross-encoder reranking, the Module 2 AI Gateway, and the bounded runtime in `src/finsight/runtime/`. See [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md) for what is actually built.
+> **Historical architecture note:** Sections 4–5 below describe the initial LangGraph/Streamlit/Tavily concept. That unused scaffold (`src/finsight/agents/`, `src/finsight/graph/`, `src/finsight/memory/`, `ui/streamlit_app.py`) was removed; the implemented system uses FastAPI + React, Qdrant + BM25 + cross-encoder reranking, the Multi-Provider AI Gateway, and the bounded runtime in `src/finsight/runtime/`. See [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md) for what is actually built.
 
 
 ## 1. The business problem
@@ -49,7 +49,7 @@ The diagram shared earlier in this conversation shows the full LangGraph state m
 
 The generation agent produces a draft answer with inline citations and can call the financial-calculator tool for any numeric computation. A hallucination-grading agent then checks the draft is fully grounded in the retrieved context; an answer-grading agent checks it actually addresses the original question. Either check failing routes back to query rewriting with feedback, bounded by a max-retries config so the system always terminates — either with a verified answer or with an explicit low-confidence flag rather than an infinite loop. A successful answer passes through deterministic citation formatting and an output guardrail before being returned.
 
-State in that original concept was designed around a shared `FinSightState` TypedDict; in the implemented Module 3 runtime, typed run state and transitions live in `src/finsight/runtime/engine.py` (`RunRequest`, `AgentRun`, `AgentRuntime`).
+State in that original concept was designed around a shared `FinSightState` TypedDict; in the implemented agent runtime, typed run state and transitions live in `src/finsight/runtime/engine.py` (`RunRequest`, `AgentRun`, `AgentRuntime`).
 
 ## 5. Tech stack
 
@@ -69,11 +69,11 @@ State in that original concept was designed around a shared `FinSightState` Type
 
 ## 6. Target repository structure
 
-The target folder structure is maintained in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). It separates API transport, application use cases, domain rules, retrieval, provider adapters, workflow runtime, persistence, and observability. This is an incremental destination; avoid broad restructuring before Module 1 establishes stable interfaces.
+The target folder structure is maintained in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). It separates API transport, application use cases, domain rules, retrieval, provider adapters, workflow runtime, persistence, and observability as an incremental architecture reference.
 
 ## 7. Staged build roadmap
 
-The project is organized into the six execution modules in [docs/EXECUTION_PLAN.md](docs/EXECUTION_PLAN.md):
+The project covers six core engineering pillars detailed in [docs/EXECUTION_PLAN.md](docs/EXECUTION_PLAN.md):
 
 1. Advanced Retrieval Engine — baseline, benchmark, metadata, hybrid search, reranking, and evaluated table/multi-hop techniques.
 2. Multi-Provider AI Gateway — provider contract, model routing, streaming, fallback, and usage/cost tracking.

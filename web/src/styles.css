@@ -1258,7 +1258,7 @@ footer {
   margin-bottom: 12px;
 }
 
-/* Module 3: Controlled Agent Runtime */
+/* Controlled Agent Runtime */
 .agent-runtime-page form {
   display: grid;
   gap: 16px;
@@ -1620,14 +1620,86 @@ select:focus-visible {
   }
 }
 
-/* Module 4: Enterprise Auth & Workspace Governance */
+/* Enterprise Auth & Workspace Governance */
 .auth-viewport {
   min-height: 100vh;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
   padding: 24px;
   background:
     radial-gradient(circle at top right, rgba(195, 237, 121, 0.08), transparent 45%), var(--bg);
+}
+
+.auth-topbar {
+  width: min(920px, 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.auth-topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font:
+    700 17px var(--fs-font-display),
+    sans-serif;
+}
+
+.auth-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.handbook-open-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-color: var(--accent-border) !important;
+  color: var(--accent-ink) !important;
+}
+
+.prefill-notice {
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  border-radius: 8px;
+  color: var(--accent-ink);
+  font-size: 13px;
+  padding: 8px 12px;
+  margin-bottom: 14px;
+}
+
+.auth-handbook-callout {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+.inline-link-btn {
+  background: none;
+  border: 0;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  padding: 0;
+  text-align: left;
+}
+
+.inline-link-btn:hover {
+  text-decoration: underline;
 }
 
 .auth-card {
@@ -1851,7 +1923,7 @@ select:focus-visible {
   color: var(--ink-muted);
 }
 
-/* Module 5: AI Observability */
+/* AI Observability */
 .obs-controls {
   display: flex;
   flex-wrap: wrap;
@@ -2553,7 +2625,7 @@ select:focus-visible {
 }
 
 .app-shell {
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .top-right {
@@ -2579,6 +2651,905 @@ select:focus-visible {
   }
 }
 
+/* Public Interactive Platform Handbook */
+.handbook-public-shell {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  padding: 0 24px 56px;
+  overflow-x: clip;
+}
+
+.handbook-workspace-shell {
+  max-width: 1240px;
+}
+
+.handbook-public-header {
+  max-width: 1320px;
+  margin: 0 auto 24px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.handbook-public-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.handbook-public-brand strong {
+  font-family: var(--fs-font-display);
+  font-size: 17px;
+  display: block;
+}
+
+.handbook-public-sub {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.handbook-public-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.handbook-hero {
+  max-width: 1320px;
+  margin: 0 auto 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+.handbook-hero-copy h1 {
+  margin: 6px 0 10px;
+  font-family: var(--fs-font-display);
+  font-size: clamp(28px, 3.6vw, 40px);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.handbook-hero-copy h1 em {
+  color: var(--accent);
+  font-style: italic;
+}
+
+.handbook-recognition-card {
+  background: linear-gradient(160deg, var(--surface-elevated), var(--surface));
+  border: 1px solid var(--accent-border);
+  border-radius: 12px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.handbook-recognition-card strong {
+  font-family: var(--fs-font-display);
+  font-size: 18px;
+  color: var(--ink);
+}
+
+.handbook-recognition-card p {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.handbook-layout {
+  max-width: 1320px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.handbook-toc {
+  position: sticky;
+  top: 16px;
+  align-self: start;
+  z-index: 5;
+  max-height: calc(100vh - 32px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.handbook-workspace-shell .handbook-toc {
+  top: 74px;
+  max-height: calc(100vh - 90px);
+}
+
+.handbook-toc-search {
+  display: grid;
+  gap: 6px;
+}
+
+.handbook-toc-search input {
+  background: var(--surface-input);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 13px;
+  padding: 9px 11px;
+}
+
+.handbook-toc-search input:focus {
+  outline: none;
+  border-color: var(--accent-border);
+}
+
+.handbook-progress-wrap {
+  display: grid;
+  gap: 6px;
+}
+
+.handbook-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--fs-font-mono);
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.handbook-progress-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--surface-input);
+  overflow: hidden;
+}
+
+.handbook-progress-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+  transition: width 220ms ease-out;
+}
+
+.handbook-toc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.handbook-toc-btn {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding: 9px 10px;
+  cursor: pointer;
+  color: var(--ink-secondary);
+  transition:
+    background 140ms ease,
+    border-color 140ms ease,
+    transform 140ms ease;
+}
+
+.handbook-toc-btn:hover {
+  background: var(--surface-elevated);
+  border-color: var(--border);
+  transform: translateX(2px);
+}
+
+.handbook-toc-btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--ink);
+}
+
+.toc-num {
+  font-family: var(--fs-font-mono);
+  font-size: 11.5px;
+  color: var(--accent);
+  padding-top: 2px;
+}
+
+.toc-text {
+  display: grid;
+  gap: 2px;
+}
+
+.toc-text small {
+  font-family: var(--fs-font-mono);
+  font-size: 10px;
+  color: var(--ink-muted);
+}
+
+.toc-text strong {
+  font-size: 12.5px;
+  line-height: 1.3;
+  font-weight: 600;
+}
+
+.handbook-reader {
+  display: grid;
+  gap: 18px;
+}
+
+.handbook-chapter-header {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 22px 24px;
+}
+
+.handbook-chapter-header h2 {
+  margin: 6px 0 8px;
+  font-family: var(--fs-font-display);
+  font-size: 26px;
+}
+
+.handbook-chapter-subtitle {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+
+.handbook-analogy-box {
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  border-radius: 12px;
+  padding: 16px 20px;
+}
+
+.handbook-analogy-box p {
+  margin: 6px 0 0;
+  color: var(--accent-ink);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.handbook-section-card,
+.handbook-diagram-card,
+.handbook-rbac-card,
+.handbook-takeaways-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px 22px;
+  display: grid;
+  gap: 12px;
+}
+
+.handbook-section-card h3,
+.handbook-diagram-card h3,
+.handbook-rbac-card h3 {
+  margin: 0;
+  font-family: var(--fs-font-display);
+  font-size: 18px;
+}
+
+.handbook-section-summary,
+.handbook-diagram-subtitle {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.handbook-bullet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.handbook-bullet-item {
+  background: var(--surface-input);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.handbook-bullet-item h4 {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.handbook-bullet-item p {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.file-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.file-chip {
+  font-family: var(--fs-font-mono);
+  font-size: 11px;
+  color: var(--accent);
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px 8px;
+}
+
+.handbook-roles-section {
+  display: grid;
+  gap: 16px;
+}
+
+.handbook-seed-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.seed-pill {
+  font-family: var(--fs-font-mono);
+  font-size: 11.5px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--ink-secondary);
+}
+
+.seed-pill.seeded {
+  background: var(--fs-success-soft);
+  border-color: rgba(52, 211, 153, 0.35);
+  color: var(--fs-success);
+}
+
+.handbook-role-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 14px;
+}
+
+.handbook-role-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 18px;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.handbook-role-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.role-badge {
+  font-family: var(--fs-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+
+.role-badge.role-admin {
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+}
+
+.role-badge.role-analyst {
+  background: var(--fs-info-soft);
+  border: 1px solid rgba(96, 165, 250, 0.35);
+  color: var(--fs-info);
+}
+
+.role-badge.role-viewer {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  color: var(--ink-secondary);
+}
+
+.org-badge {
+  font-family: var(--fs-font-mono);
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.handbook-role-card h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.credential-rows {
+  display: grid;
+  gap: 8px;
+}
+
+.credential-row {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface-input);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+
+.cred-label {
+  font-family: var(--fs-font-mono);
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.cred-value {
+  font-family: var(--fs-font-mono);
+  font-size: 12px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.mini-copy-btn {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  font-family: var(--fs-font-mono);
+  font-size: 11px;
+  padding: 4px 8px;
+}
+
+.mini-copy-btn:hover {
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.role-scope-lists {
+  display: grid;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+}
+
+.role-scope-lists ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 3px;
+}
+
+.role-try-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.handbook-rbac-head,
+.handbook-diagram-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.rbac-filter-pills,
+.handbook-diagram-actions,
+.handbook-map-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.handbook-table-scroll {
+  overflow-x: auto;
+}
+
+.handbook-rbac-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 620px;
+}
+
+.handbook-rbac-table th,
+.handbook-rbac-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  font-size: 12.5px;
+}
+
+.handbook-rbac-table th {
+  font-family: var(--fs-font-mono);
+  font-size: 11px;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+}
+
+.perm-yes {
+  color: var(--fs-success);
+  font-family: var(--fs-font-mono);
+  font-weight: 600;
+}
+
+.perm-no {
+  color: var(--ink-muted);
+  font-family: var(--fs-font-mono);
+}
+
+.handbook-diagram-canvas {
+  background: var(--bg-deep);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  overflow-x: auto;
+}
+
+.mermaid-svg-host svg {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+
+.handbook-code-block {
+  margin: 0;
+  background: var(--bg-deep);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--accent-ink);
+  font-family: var(--fs-font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-x: auto;
+  padding: 14px;
+}
+
+.handbook-muted {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.handbook-walkthrough,
+.handbook-takeaways-card ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  color: var(--ink-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.handbook-map-wrap {
+  display: grid;
+  gap: 14px;
+}
+
+.handbook-map-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.handbook-folder-list {
+  display: grid;
+  gap: 6px;
+}
+
+.handbook-folder-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  transition:
+    border-color 140ms ease,
+    background 140ms ease;
+}
+
+.handbook-folder-btn.selected {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--ink);
+}
+
+.folder-path {
+  font-family: var(--fs-font-mono);
+  font-size: 12px;
+}
+
+.folder-cat {
+  font-family: var(--fs-font-mono);
+  font-size: 10.5px;
+  color: var(--ink-muted);
+}
+
+.handbook-folder-detail {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px 20px;
+  display: grid;
+  gap: 12px;
+}
+
+.handbook-folder-detail h3 {
+  margin: 0;
+  font-size: 17px;
+  color: var(--accent);
+}
+
+.folder-purpose,
+.folder-pattern p {
+  margin: 4px 0 0;
+  color: var(--ink-secondary);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.handbook-pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.handbook-license-footer {
+  background: var(--surface-input);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 16px;
+  color: var(--ink-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.handbook-chapter-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.read-time-pill {
+  font-family: var(--fs-font-mono);
+  font-size: 11px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+
+.handbook-intro-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.handbook-problem-card {
+  background: var(--surface);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  border-radius: 12px;
+  padding: 16px 20px;
+}
+
+.handbook-problem-card p {
+  margin: 6px 0 0;
+  color: var(--ink-secondary);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.handbook-card-kicker {
+  display: grid;
+  gap: 4px;
+}
+
+.handbook-glossary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.handbook-glossary-item {
+  background: var(--surface-input);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+
+.handbook-glossary-item strong {
+  color: var(--accent-ink);
+  font-size: 13px;
+}
+
+.handbook-glossary-item p {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.handbook-steps-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.handbook-step-row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  background: var(--surface-input);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.handbook-step-index {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+  font-family: var(--fs-font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.handbook-step-body {
+  display: grid;
+  gap: 4px;
+}
+
+.handbook-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.handbook-step-head strong {
+  color: var(--ink);
+  font-size: 13.5px;
+}
+
+.handbook-step-body p {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ref-lead {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.handbook-example-card,
+.handbook-tryit-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px 22px;
+  display: grid;
+  gap: 12px;
+}
+
+.handbook-tryit-card {
+  background: linear-gradient(160deg, var(--surface-elevated), var(--surface));
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+.handbook-tryit-card h3,
+.handbook-example-card h3 {
+  margin: 0;
+  font-family: var(--fs-font-display);
+  font-size: 17px;
+}
+
+.handbook-example-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.handbook-tryit-list {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+  color: var(--ink-secondary);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+@media (max-width: 1024px) {
+  .handbook-hero,
+  .handbook-map-grid {
+    grid-template-columns: 1fr;
+  }
+  .handbook-layout {
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: 18px;
+  }
+}
+
+@media (max-width: 860px) {
+  .handbook-layout {
+    grid-template-columns: 1fr;
+  }
+  .handbook-toc {
+    position: sticky;
+    top: 8px;
+    max-height: none;
+    z-index: 6;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  }
+  .handbook-workspace-shell .handbook-toc {
+    top: 64px;
+  }
+  .handbook-toc-list {
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 4px;
+  }
+  .handbook-toc-btn {
+    flex: 0 0 210px;
+  }
+}
+
 @media (max-width: 640px) {
   .filters,
   .mode-grid,
@@ -2586,8 +3557,21 @@ select:focus-visible {
   .eval-stats,
   .review-query-list,
   .chunk-sample-grid,
-  .compare-metrics-strip {
+  .compare-metrics-strip,
+  .handbook-role-grid,
+  .handbook-bullet-grid,
+  .handbook-intro-pair,
+  .handbook-glossary-grid {
     grid-template-columns: 1fr;
+  }
+  .handbook-public-shell {
+    padding: 0 14px 40px;
+  }
+  .credential-row {
+    grid-template-columns: 1fr auto;
+  }
+  .cred-label {
+    grid-column: 1 / -1;
   }
   .corpus-toggle-btn,
   .query-actions .run-button {

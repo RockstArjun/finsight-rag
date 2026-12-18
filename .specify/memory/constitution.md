@@ -17,23 +17,30 @@ Model, embedding, and vector-store integrations MUST remain behind narrow interf
 ### V. Observable, Recoverable, Reviewable Workflows
 Ingestion and retrieval failures MUST be diagnosable with structured context. Reprocessing MUST be idempotent and MUST NOT destroy a previously usable index before replacement data is ready. Features MUST be delivered in bounded, reviewable increments.
 
+### VI. Beginner-Friendly Educational Clarity & Attribution
+FinSight is an open-source educational platform created by **Arjun Chauhan** (<https://github.com/RockstArjun>, <https://www.linkedin.com/in/rockstarjun/>) under the FinSight Educational & Non-Commercial Software License. Every capability SHOULD be discoverable and understandable by beginners through the public, unauthenticated Platform Handbook (`/handbook`), `docs/LEARNING_NOTEBOOK.md`, visual diagrams, and interactive labs—using clean engineering terminology without internal agent-staging labels (`Module N` / `Phase N`) in user-facing copy.
+
 ## Additional Constraints
 
 - Use Python 3.11+ and the existing `src/finsight` package structure.
-- Keep raw filing artifacts and generated indexes out of source-control changes unless explicitly requested.
+- Use a **single PostgreSQL database (`finsight`)** across application and migration workflows; test isolation MUST use table prefixes rather than separate databases.
+- Keep raw filing artifacts, `.env`, secrets, and generated indexes out of source-control changes unless explicitly requested.
 - Use deterministic identifiers for persisted chunks; preserve compatibility or document migration needs when identity rules change.
 - Unit tests MUST run without Docker, Ollama, network access, or SEC downloads. Integration tests MUST state service prerequisites.
-- Logs MUST NOT contain document contents, credentials, or provider secrets.
+- Logs MUST NOT contain document contents, credentials, DSNs, or provider secrets.
+- Starter demo accounts MUST be idempotently seeded only outside production (`FINSIGHT_ENV != production` unless explicitly overridden) and kept synchronized with the Platform Handbook.
 
-## Development Workflow
+## Development Workflow & Git Standards
 
-- Use GitHub Spec Kit for feature specifications, plans, and task breakdowns.
-- Write focused tests for changed behavior and run the relevant suite before reporting implementation complete.
-- Treat formatting, test failures, and data migrations as explicit work items; do not silently modify indexed user data.
-- Keep public API and metadata changes documented.
+- Follow all operating rules codified in [`AGENTS.md`](../../AGENTS.md) and [`CONTRIBUTING.md`](../../CONTRIBUTING.md).
+- **Branch Naming**: Create all feature branches as `feat/<spec-or-slug>` and bug-fix branches as `fix/<slug>` from up-to-date `main`.
+- **Commit Format**: Use Conventional Commits (`<type>(<scope>): <imperative summary>`).
+- Use GitHub Spec Kit (`specs/00N-<slug>/`) for feature specifications, plans, contracts, and task breakdowns.
+- Write focused tests for changed behavior and run full backend (`ruff`, `pytest --cov-branch >= 75%`, `sync_theme.py --check`) and frontend (`format:check`, `test:coverage`, `typecheck`, `lint`, `build`, `npm audit --audit-level=high`) gates before marking work ready.
+- Update the public Platform Handbook (`web/src/features/handbook/handbookData.ts`) and `docs/LEARNING_NOTEBOOK.md` whenever architecture, permissions, or user-facing flows change.
 
 ## Governance
 
 This constitution guides all FinSight changes. Each feature plan MUST identify relevant principles and any justified exception. Amendments MUST include a version bump, an updated amendment date, and a clear explanation of changes. Compliance MUST be reviewed when analyzing feature specifications and plans.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-12 | **Last Amended**: 2026-12-12
+**Version**: 1.1.0 | **Ratified**: 2026-12-12 | **Last Amended**: 2026-12-18

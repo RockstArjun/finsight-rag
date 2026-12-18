@@ -1,11 +1,11 @@
-# Module 4 — Enterprise Backend
+# Enterprise Security, Auth & Multi-Tenancy Guide
 
-**Status:** Implemented and verified on branch `codex/module-4-enterprise-backend`  
+**Status:** Implemented and merged on `main`.  
 **Spec Kit Artifacts:** [spec.md](../../specs/005-enterprise-backend/spec.md), [plan.md](../../specs/005-enterprise-backend/plan.md), [data-model.md](../../specs/005-enterprise-backend/data-model.md), [contracts/enterprise-api.md](../../specs/005-enterprise-backend/contracts/enterprise-api.md), [tasks.md](../../specs/005-enterprise-backend/tasks.md)
 
 ## 1. Architecture Summary
 
-Module 4 introduces multi-tenant identity, authorization, governance, and data isolation across the FastAPI API, retrieval pipeline, agent runtime, and React workbench while keeping local development mode (`AUTH_ENABLED=false`) frictionless:
+The Enterprise Backend layer introduces multi-tenant identity, authorization, governance, and data isolation across the FastAPI API, retrieval pipeline, agent runtime, and React workbench while keeping local development mode (`AUTH_ENABLED=false`) frictionless:
 
 - **Domain & Security (`src/finsight/enterprise/`)**:
   - `models.py`: Typed entities (`Organization`, `User`, `ApiKey`, `PrivateDocument`, `QuotaStatus`, `AuditEvent`, `Principal`) and fail-closed errors (`EnterpriseStoreError`, `AuthenticationError`, `AuthorizationError`, `QuotaExceededError`).

@@ -1,7 +1,7 @@
 """
 scripts/hybrid_rag.py
 
-Phase 3 — hybrid search + reranking, wired into generation. Same generation
+Hybrid search + cross-encoder reranking baseline, wired into generation. Same generation
 logic as naive_rag_baseline.py, but retrieval now goes:
   BM25 + vector search -> RRF fusion -> cross-encoder rerank -> top 5
 instead of plain vector_store.similarity_search().

@@ -98,7 +98,7 @@ Use Spec Kit to make feature work reviewable and teachable. Spec Kit provides a 
 1. Finish/review and commit the current work so generated scaffolding is easy to inspect and revert.
 2. Install the Specify CLI (`uv tool install specify-cli`) and initialize the repository in place for Codex (`specify init --here --force --integration codex`). The `--force` flag permits merging into a non-empty repo and can replace colliding managed files; review the exact diff before proceeding.
 3. Create a FinSight constitution: evidence-first answers, explicit uncertainty, deterministic financial arithmetic, least privilege, reproducible evaluation, modular monolith, and human ownership of design/review.
-4. Start with one bounded Module 1 feature, such as stabilizing source metadata and repeatable chunk identity. Do not attempt to spec all six modules as one giant feature.
+4. Start with one bounded retrieval feature, such as stabilizing source metadata and repeatable chunk identity. Do not attempt to spec the entire platform as one giant feature.
 5. Run the Spec Kit steps one at a time and review/edit each artifact before moving forward.
 
 ### Per-feature flow
@@ -144,9 +144,9 @@ Before implementation, write your own short explanation of the problem and propo
 
 Treat this as a flexible learning cadence, not a deadline:
 
-- **Before Module 1:** publish project intent, scope, architecture, and honest current-state limitations.
-- **During Module 1:** share one retrieval experiment and one failure/lesson after there is reproducible evidence.
-- **After Module 1:** publish benchmark report, a short source-grounded demo, and a module retrospective.
-- **For later modules:** repeat the evidence → demo → retrospective pattern, maintaining one public project page with links to canonical artifacts.
+- **Before building:** publish project intent, scope, architecture, and honest current-state limitations.
+- **During Retrieval work:** share one retrieval experiment and one failure/lesson after there is reproducible evidence.
+- **After Retrieval benchmarks:** publish benchmark report, a short source-grounded demo, and a technical retrospective.
+- **For later pillars:** repeat the evidence → demo → retrospective pattern, maintaining one public project page with links to canonical artifacts.
 
 The first public showcase should make it easy to answer: What problem? What works today? What is being measured? What is not built yet? Where can I inspect the evidence?

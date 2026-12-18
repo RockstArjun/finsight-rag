@@ -1,4 +1,4 @@
-"""Typed domain models and errors for Module 5 AI Observability."""
+"""Typed domain models and errors for AI Observability & Tracing."""
 
 from __future__ import annotations
 

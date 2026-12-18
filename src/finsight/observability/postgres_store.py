@@ -1,4 +1,4 @@
-"""PostgreSQL persistence for Module 5 AI observability traces, spans, and alert rules."""
+"""PostgreSQL persistence for AI observability traces, spans, and alert rules."""
 
 from __future__ import annotations
 

@@ -8,6 +8,7 @@ import sys
 
 from dotenv import dotenv_values
 
+from finsight.enterprise.bootstrap import ensure_starter_accounts
 from finsight.enterprise.postgres_store import PostgresEnterpriseRepository
 from finsight.enterprise.security import generate_api_key, hash_password
 
@@ -54,18 +55,26 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dsn", default=None, help="PostgreSQL DSN (defaults to env/.env)")
     parser.add_argument("--org-slug", default="acme", help="Organization slug (default: acme)")
     parser.add_argument("--org-name", default="Acme Capital", help="Organization display name")
-    parser.add_argument("--admin-email", required=True, help="Admin user email")
-    parser.add_argument("--admin-password", required=True, help="Admin user password")
+    parser.add_argument("--admin-email", default=None, help="Admin user email")
+    parser.add_argument("--admin-password", default=None, help="Admin user password")
     parser.add_argument("--analyst-email", default=None, help="Optional analyst email")
     parser.add_argument("--analyst-password", default=None, help="Optional analyst password")
     parser.add_argument("--viewer-email", default=None, help="Optional viewer email")
     parser.add_argument("--viewer-password", default=None, help="Optional viewer password")
+    parser.add_argument(
+        "--starter-defaults",
+        action="store_true",
+        help="Seed idempotent starter tenants (acme + northstar) matching the Platform Handbook",
+    )
     parser.add_argument(
         "--create-api-key",
         default=None,
         help="Optional name for an initial admin API key (printed once on stdout)",
     )
     args = parser.parse_args(argv)
+
+    if not args.starter_defaults and (not args.admin_email or not args.admin_password):
+        parser.error("--admin-email and --admin-password are required unless --starter-defaults is set.")
 
     dsn = _resolve_dsn(args.dsn)
     if not dsn:
@@ -76,6 +85,16 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     repo = PostgresEnterpriseRepository(dsn)
+    if args.starter_defaults:
+        summary = ensure_starter_accounts(repo)
+        print(
+            f"starter defaults seeded: orgs(created={summary.orgs_created}, existing={summary.orgs_existing}) "
+            f"users(created={summary.users_created}, existing={summary.users_existing})"
+        )
+
+    if not args.admin_email or not args.admin_password:
+        return 0
+
     org = repo.get_organization_by_slug(args.org_slug)
     org_created = False
     if org is None:

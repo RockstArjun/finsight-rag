@@ -1,6 +1,6 @@
 # FinSight AI — Agent Specifications
 
-> **Historical design specification only.** This document describes an early candidate LangGraph workflow (`src/finsight/graph/`, `src/finsight/agents/`, and `configs/prompts/`), which was later removed as unused scaffold. Module 3 was instead implemented as a bounded, server-authorized runtime in [`src/finsight/runtime/engine.py`](src/finsight/runtime/engine.py). See [current state](docs/CURRENT_STATE.md) and the [Module 3 guide](docs/modules/MODULE_3_CONTROLLED_AGENT_RUNTIME.md) for the active implementation.
+> **Historical design specification only.** This document describes an early candidate LangGraph workflow (`src/finsight/graph/`, `src/finsight/agents/`, and `configs/prompts/`), which was later removed as unused scaffold. The agent runtime was instead implemented as a bounded, server-authorized workflow engine in [`src/finsight/runtime/engine.py`](src/finsight/runtime/engine.py). See [current state](docs/CURRENT_STATE.md) and the [Controlled Agent Runtime guide](docs/guides/CONTROLLED_AGENT_RUNTIME.md) for the active implementation.
 
 This document specifies that earlier candidate LangGraph workflow: reasoning steps plus deterministic tools and retrieval nodes. The "reads" / "writes" columns below refer to keys on the previously proposed shared `FinSightState` dictionary.
 

@@ -19,4 +19,4 @@ Evaluate a dual evidence path: use retrieval over filing text for narrative ques
 
 ## Revisit when
 
-Module 1 compares extraction quality, coverage, source provenance, and implementation cost on representative filings.
+The retrieval pipeline compares extraction quality, coverage, source provenance, and implementation cost on representative filings.

@@ -21,6 +21,7 @@ from threading import Lock
 
 from finsight.api.auth import (
     auth_enabled,
+    demo_accounts_seeded_status,
     enterprise_store_status,
     get_enterprise_service,
 )
@@ -155,7 +156,7 @@ def execute_persisted_agent_run(
     principal: Principal | None,
     correlation_id: str,
 ) -> None:
-    """Execute an AgentRun end-to-end and record Module 5 telemetry."""
+    """Execute an AgentRun end-to-end and record observability telemetry."""
     from finsight.llm.config import load_gateway_config
     from finsight.llm.gateway import create_gateway
     from finsight.llm.types import ChatMessage, ChatRequest
@@ -745,6 +746,7 @@ def health() -> dict:
     collection = os.getenv("QDRANT_COLLECTION", "finsight_filings")
     auth_flag = auth_enabled()
     ent_status = enterprise_store_status()
+    seeded_flag = demo_accounts_seeded_status()
     obs_status = observability_store_status()
     try:
         retriever, index, _ = get_stack()
@@ -762,6 +764,7 @@ def health() -> dict:
             "agent_run_store": agent_run_store_status(),
             "auth_enabled": auth_flag,
             "enterprise_store": ent_status,
+            "demo_accounts_seeded": seeded_flag,
             "observability_store": obs_status,
             "job_backend": job_backend_mode(),
             "rate_limit_backend": rate_limit_backend_mode(),
@@ -777,6 +780,7 @@ def health() -> dict:
             "agent_run_store": agent_run_store_status(),
             "auth_enabled": auth_flag,
             "enterprise_store": ent_status,
+            "demo_accounts_seeded": seeded_flag,
             "observability_store": obs_status,
             "job_backend": job_backend_mode(),
             "rate_limit_backend": rate_limit_backend_mode(),

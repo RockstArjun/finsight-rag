@@ -13,9 +13,11 @@ This guide records the repository's contribution workflow and explains the setti
 
 ## The normal change flow
 
-1. Start from the latest `main` and create a topic branch, for example `codex/my-change`.
-2. Make a focused change, add/update tests and documentation, then run the relevant checks locally.
-3. Commit and push the topic branch.
+1. Start from the latest `main` and create a properly prefixed topic branch following [`CONTRIBUTING.md`](../CONTRIBUTING.md):
+   - `feat/<spec-or-slug>` for new capabilities (for example, `feat/009-public-platform-handbook`)
+   - `fix/<slug>` for bug fixes (for example, `fix/evaluation-ollama-fallback`)
+2. Make a focused change, add/update tests and documentation (including the Platform Handbook and `docs/LEARNING_NOTEBOOK.md` when behavior changes), then run the relevant checks locally.
+3. Commit using Conventional Commits (`<type>(<scope>): <imperative summary>`) and push the branch.
 4. Open a pull request with a title, summary, test results, and known limitations.
 5. GitHub Actions runs the backend and frontend jobs. Fix failures, push another commit, and wait for the updated checks.
 6. Merge only after required checks are green and the pull request's review requirements are met.
