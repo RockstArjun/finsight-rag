@@ -20,6 +20,7 @@
     "stack:down:deep": "bash ../scripts/stack_down.sh --deep"
   },
   "dependencies": {
+    "framer-motion": "^15.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

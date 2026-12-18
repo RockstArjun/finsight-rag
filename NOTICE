@@ -1,0 +1,26 @@
+FinSight — Creator Attribution & Third-Party Notice
+=====================================================
+
+Original Creator & Architect: Arjun Chauhan
+  - GitHub:   https://github.com/RockstArjun
+  - LinkedIn: https://www.linkedin.com/in/rockstarjun/
+  - Repo:     https://github.com/RockstArjun/finsight-rag
+
+Licensing Summary:
+  This repository is published strictly for non-commercial educational use,
+  engineering study, and spec-driven AI learning under the terms of `LICENSE`.
+  All commercial, SaaS, consulting, and proprietary production rights remain
+  reserved by Arjun Chauhan. Please reach out via LinkedIn or GitHub for
+  commercial licensing inquiries.
+
+Required Attribution on Forks / Public Demos:
+  Include credit to Arjun Chauhan with links to:
+    https://github.com/RockstArjun
+    https://www.linkedin.com/in/rockstarjun/
+
+Third-Party Ecosystem Acknowledgments:
+  FinSight integrates and builds atop open-source technologies including
+  FastAPI, Pydantic, Qdrant, rank-bm25, PyTorch, Sentence-Transformers,
+  React, TypeScript, Vite, PostgreSQL, Redis, RQ, OpenTelemetry, Jaeger,
+  Terraform, Floci, and GitHub Spec Kit. Each third-party dependency remains
+  governed by its own respective open-source license.

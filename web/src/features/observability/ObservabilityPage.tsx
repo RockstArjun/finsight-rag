@@ -82,7 +82,7 @@ export function ObservabilityPage({
   if (!canRead) {
     return (
       <section className="page-section">
-        <p className="eyebrow">MODULE 05 · AI OBSERVABILITY</p>
+        <p className="eyebrow">AI OBSERVABILITY &amp; TRACING</p>
         <h1 className="hero-title">
           Trace &amp; telemetry <em>access restricted</em>
         </h1>
@@ -155,7 +155,7 @@ export function ObservabilityPage({
 
   return (
     <section className="page-section">
-      <p className="eyebrow">MODULE 05 · AI OBSERVABILITY</p>
+      <p className="eyebrow">AI OBSERVABILITY &amp; TRACING</p>
       <div className="admin-header">
         <div>
           <h1 className="hero-title">

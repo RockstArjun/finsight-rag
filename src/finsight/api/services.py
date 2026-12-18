@@ -40,7 +40,7 @@ from finsight.observability import (
     query_fingerprint,
     validate_citations,
 )
-from finsight.retrieval.filters import strip_reserved_filters
+from finsight.retrieval.filters import strip_reserved_filters, visibility_matches
 
 _stack = None
 _stack_lock = Lock()
@@ -607,6 +607,138 @@ def get_reranker(top_k: int):
                 device=os.getenv("RERANKER_DEVICE", "cpu")
             )._get_model()
         return Reranker(top_k=top_k, model=_reranker_model)
+
+
+def _infer_chunk_type(metadata: dict, text: str) -> str:
+    declared = str(metadata.get("chunk_type") or "").strip().lower()
+    if declared in {"prose", "table"}:
+        return declared
+    if metadata.get("is_table"):
+        return "table"
+    if "\n|" in text and "---" in text:
+        return "table"
+    return "prose"
+
+
+def _is_chunk_visible(metadata: dict, tenant_id: str | None) -> bool:
+    if not visibility_matches(metadata, tenant_id):
+        return False
+    if str(metadata.get("visibility") or "").strip().lower() == "private":
+        owner = metadata.get("tenant_id") or metadata.get("org_id")
+        return bool(tenant_id and owner and str(owner) == str(tenant_id))
+    return True
+
+
+def _sanitize_chunk_metadata(metadata: dict) -> dict:
+    return {
+        key: value
+        for key, value in metadata.items()
+        if key not in {"tenant_id", "org_id"}
+    }
+
+
+def _load_bm25_index_best_effort():
+    if _stack is not None:
+        return get_stack()[1]
+    try:
+        return get_stack()[1]
+    except Exception:  # noqa: BLE001 - inspect local BM25 snapshot if Qdrant is offline.
+        from finsight.indexing.bm25_index import BM25Index
+
+        path = os.getenv("BM25_INDEX_PATH", "data/processed/bm25_index.json")
+        if not Path(path).is_file():
+            return None
+        index = BM25Index()
+        index.load(path)
+        return index
+
+
+def retrieval_corpus_overview(
+    *,
+    ticker: str | None = None,
+    doc_type: str | None = None,
+    chunk_type: str | None = None,
+    limit: int = 12,
+    principal: Principal | None = None,
+) -> dict:
+    index = _load_bm25_index_best_effort()
+    if index is None:
+        return {
+            "status": "unavailable",
+            "snapshot_id": None,
+            "total_chunks": 0,
+            "tickers": [],
+            "doc_types": [],
+            "chunk_types": [],
+            "sample_chunks": [],
+        }
+
+    tenant_id = _resolve_tenant_id(principal)
+    target_ticker = ticker.strip().upper() if ticker and ticker.strip() else None
+    target_doc_type = doc_type.strip().upper() if doc_type and doc_type.strip() else None
+    target_chunk_type = chunk_type.strip().lower() if chunk_type and chunk_type.strip() else None
+    max_samples = max(1, min(int(limit), 25))
+
+    ticker_counts: dict[str, int] = {}
+    doc_type_counts: dict[str, int] = {}
+    chunk_type_counts: dict[str, int] = {"prose": 0, "table": 0}
+    total_visible = 0
+    samples: list[dict] = []
+
+    with index._lock:
+        snapshot_id = index.manifest.get("snapshot_id")
+        records = list(zip(index.chunk_ids, index.chunk_texts, index.chunk_metadata, strict=False))
+
+    for cid, text, meta in records:
+        safe_meta = meta if isinstance(meta, dict) else {}
+        if not _is_chunk_visible(safe_meta, tenant_id):
+            continue
+        total_visible += 1
+        ctype = _infer_chunk_type(safe_meta, text)
+        chunk_type_counts[ctype] = chunk_type_counts.get(ctype, 0) + 1
+
+        meta_ticker = str(safe_meta.get("ticker") or "UNKNOWN").strip().upper() or "UNKNOWN"
+        meta_doc_type = str(safe_meta.get("doc_type") or "FILING").strip().upper() or "FILING"
+        ticker_counts[meta_ticker] = ticker_counts.get(meta_ticker, 0) + 1
+        doc_type_counts[meta_doc_type] = doc_type_counts.get(meta_doc_type, 0) + 1
+
+        if len(samples) >= max_samples:
+            continue
+        if target_ticker and meta_ticker != target_ticker:
+            continue
+        if target_doc_type and meta_doc_type != target_doc_type:
+            continue
+        if target_chunk_type and ctype != target_chunk_type:
+            continue
+
+        clean_text = " ".join(str(text).split())
+        preview = clean_text[:417] + "..." if len(clean_text) > 420 else clean_text
+        samples.append(
+            {
+                "chunk_id": str(cid),
+                "text_preview": preview,
+                "token_estimate": len(clean_text.split()),
+                "chunk_type": ctype,
+                "metadata": _sanitize_chunk_metadata(safe_meta),
+            }
+        )
+
+    def _facet_list(counts: dict[str, int]) -> list[dict]:
+        return [
+            {"value": key, "count": value}
+            for key, value in sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+            if value > 0
+        ]
+
+    return {
+        "status": "ok" if total_visible > 0 else "empty",
+        "snapshot_id": snapshot_id,
+        "total_chunks": total_visible,
+        "tickers": _facet_list(ticker_counts),
+        "doc_types": _facet_list(doc_type_counts),
+        "chunk_types": _facet_list(chunk_type_counts),
+        "sample_chunks": samples,
+    }
 
 
 def health() -> dict:

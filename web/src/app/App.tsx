@@ -1,3 +1,4 @@
+import { MotionConfig } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import { getAuthMe, getHealth } from '../shared/api/client'
 import {
@@ -8,6 +9,8 @@ import {
   setStoredPrincipal,
 } from '../shared/api/authStorage'
 import type { Health, Principal } from '../shared/api/types'
+import { LearnModeProvider } from '../shared/learn/learnContext'
+import { SoundProvider } from '../shared/sound/soundContext'
 import { AppShell, type WorkbenchPage } from '../shared/components/AppShell'
 import { AdminPage } from '../features/admin/AdminPage'
 import { AiGatewayPage } from '../features/ai-gateway/AiGatewayPage'
@@ -76,34 +79,48 @@ export default function App() {
 
   if (!authReady) {
     return (
-      <div className="auth-viewport">
-        <div className="auth-card">
-          <p className="eyebrow">CHECKING WORKSPACE SESSION</p>
+      <MotionConfig reducedMotion="user">
+        <div className="auth-viewport">
+          <div className="auth-card">
+            <p className="eyebrow">CHECKING WORKSPACE SESSION</p>
+          </div>
         </div>
-      </div>
+      </MotionConfig>
     )
   }
 
   if (authEnabled && !principal) {
-    return <LoginPage onSuccess={(nextPrincipal) => setPrincipal(nextPrincipal)} />
+    return (
+      <MotionConfig reducedMotion="user">
+        <SoundProvider>
+          <LoginPage onSuccess={(nextPrincipal) => setPrincipal(nextPrincipal)} />
+        </SoundProvider>
+      </MotionConfig>
+    )
   }
 
   return (
-    <AppShell
-      page={page}
-      onNavigate={setPage}
-      health={health}
-      principal={authEnabled ? principal : null}
-      onSignOut={authEnabled ? handleSignOut : undefined}
-    >
-      {page === 'retrieval' && <RetrievalPage health={health} />}
-      {page === 'evaluation' && <EvaluationPage />}
-      {page === 'gateway' && <AiGatewayPage />}
-      {page === 'agents' && <AgentRuntimePage />}
-      {page === 'observability' && (
-        <ObservabilityPage authEnabled={authEnabled} principal={principal} />
-      )}
-      {page === 'admin' && <AdminPage authEnabled={authEnabled} principal={principal} />}
-    </AppShell>
+    <MotionConfig reducedMotion="user">
+      <SoundProvider>
+        <LearnModeProvider>
+          <AppShell
+            page={page}
+            onNavigate={setPage}
+            health={health}
+            principal={authEnabled ? principal : null}
+            onSignOut={authEnabled ? handleSignOut : undefined}
+          >
+            {page === 'retrieval' && <RetrievalPage health={health} />}
+            {page === 'evaluation' && <EvaluationPage />}
+            {page === 'gateway' && <AiGatewayPage />}
+            {page === 'agents' && <AgentRuntimePage />}
+            {page === 'observability' && (
+              <ObservabilityPage authEnabled={authEnabled} principal={principal} />
+            )}
+            {page === 'admin' && <AdminPage authEnabled={authEnabled} principal={principal} />}
+          </AppShell>
+        </LearnModeProvider>
+      </SoundProvider>
+    </MotionConfig>
   )
 }

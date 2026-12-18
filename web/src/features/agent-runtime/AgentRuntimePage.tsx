@@ -83,7 +83,7 @@ export function AgentRuntimePage() {
   return (
     <div className="agent-runtime-page">
       <div className="eyebrow">
-        <span className="eyebrow-line" /> MODULE 03 <span>CONTROLLED AGENT RUNTIME</span>
+        <span className="eyebrow-line" /> AGENT RUNTIME <span>CONTROLLED WORKFLOWS</span>
       </div>
       <div className="intro">
         <div>
@@ -263,7 +263,7 @@ export function AgentRuntimePage() {
       )}
       <p className="helper-text">
         Runs persist in PostgreSQL when AGENT_RUN_DATABASE_URL is configured (or stay in process
-        memory when unset). User and tenant isolation remain planned for Module 4.
+        memory when unset) with full tenant isolation per organization.
       </p>
     </div>
   )

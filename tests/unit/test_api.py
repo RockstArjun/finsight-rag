@@ -131,3 +131,17 @@ def test_health_route_includes_agent_run_store(monkeypatch):
 
 async def collect_body(iterator):
     return "".join([chunk.decode() if isinstance(chunk, bytes) else chunk async for chunk in iterator])
+
+
+def test_evaluation_candidates_returns_actionable_ollama_503(monkeypatch):
+    from fastapi import HTTPException
+
+    def raise_ollama(*_args, **_kwargs):
+        raise ConnectionError("Failed to connect to Ollama.")
+
+    monkeypatch.setattr(services, "evaluation_query_candidates", raise_ollama)
+    with pytest.raises(HTTPException) as exc:
+        routes.evaluation_query_candidates("eval_001")
+    assert exc.value.status_code == 503
+    assert "Ollama" in str(exc.value.detail)
+    assert "BM25" in str(exc.value.detail)

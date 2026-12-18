@@ -3,6 +3,7 @@ import type {
   AlertThresholds,
   ApiKeyRecord,
   AuditEvent,
+  CorpusOverviewResponse,
   CreateApiKeyResponse,
   DeletePrivateDocumentResponse,
   Evaluation,
@@ -93,6 +94,21 @@ export const search = (
       expand_context,
     }),
   )
+
+export const getCorpusOverview = (params?: {
+  ticker?: string
+  doc_type?: string
+  chunk_type?: 'prose' | 'table'
+  limit?: number
+}) => {
+  const qs = new URLSearchParams()
+  if (params?.ticker) qs.set('ticker', params.ticker)
+  if (params?.doc_type) qs.set('doc_type', params.doc_type)
+  if (params?.chunk_type) qs.set('chunk_type', params.chunk_type)
+  if (params?.limit != null) qs.set('limit', String(params.limit))
+  const suffix = qs.toString()
+  return request<CorpusOverviewResponse>(`/api/v1/retrieval/corpus${suffix ? `?${suffix}` : ''}`)
+}
 
 export const getEvaluationCandidates = (queryId: string, mode: RetrievalMode, topK = 10) =>
   request<SearchResponse>(

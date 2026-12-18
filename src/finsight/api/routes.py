@@ -24,6 +24,7 @@ from finsight.api.schemas import (
     ApiKeyPublicResponse,
     AuditEventResponse,
     AuthMeResponse,
+    CorpusOverviewResponse,
     CreateApiKeyRequest,
     CreateApiKeyResponse,
     CreatePrivateDocumentRequest,
@@ -100,6 +101,17 @@ def _accepts_kwarg(fn: Any, kwarg: str) -> bool:
     return kwarg in sig.parameters or any(
         param.kind == inspect.Parameter.VAR_KEYWORD for param in sig.parameters.values()
     )
+
+
+def _retrieval_error_detail(exc: Exception) -> str:
+    msg = str(exc)
+    lower = msg.lower()
+    if isinstance(exc, ConnectionError) or "ollama" in lower or "connection refused" in lower:
+        return (
+            "Dense embeddings require Ollama (bge-m3) running on the host. "
+            "Start Ollama ('ollama serve') or switch retrieval mode to BM25 (sparse) to run offline."
+        )
+    return "Evidence retrieval is unavailable."
 
 
 @_public.post(
@@ -672,6 +684,43 @@ def health():
     return HealthResponse.model_validate(services.health())
 
 
+@_protected.get(
+    "/retrieval/corpus",
+    response_model=CorpusOverviewResponse,
+    tags=["Retrieval"],
+    operation_id="retrievalGetCorpus",
+    summary="Inspect visible corpus facets and sample chunks",
+    description=(
+        "Returns indexed chunk counts broken down by ticker, filing form (`10-K`, `10-Q`), and `prose` vs `table` chunks, alongside filtered passage previews scoped cleanly to the caller organization.\n\n"
+        "**Required permission:** `retrieval:read`"
+    ),
+)
+def retrieval_corpus(
+    ticker: Annotated[str | None, Query(description="Filter sample chunks by equity ticker.")] = None,
+    doc_type: Annotated[
+        str | None, Query(description="Filter sample chunks by filing form (e.g. `10-K`).")
+    ] = None,
+    chunk_type: Annotated[
+        str | None, Query(description="Filter sample chunks by chunk type (`prose` or `table`).")
+    ] = None,
+    limit: Annotated[
+        int, Query(ge=1, le=25, description="Maximum number of chunk previews returned (1-25).")
+    ] = 12,
+    principal: Principal = _PERM_RETRIEVAL_READ,
+) -> CorpusOverviewResponse:
+    resolved = resolve_route_principal(principal)
+    if chunk_type is not None and chunk_type.strip().lower() not in {"prose", "table"}:
+        raise HTTPException(status_code=422, detail="chunk_type must be 'prose' or 'table'.")
+    payload = services.retrieval_corpus_overview(
+        ticker=ticker,
+        doc_type=doc_type,
+        chunk_type=chunk_type,
+        limit=limit,
+        principal=resolved,
+    )
+    return CorpusOverviewResponse.model_validate(payload)
+
+
 @_protected.post(
     "/retrieval/search",
     response_model=SearchResponse,
@@ -714,8 +763,11 @@ def retrieval_search(
     except (AuthenticationError, AuthorizationError, QuotaExceededError, EnterpriseStoreError):
         raise
     except Exception as exc:
+        detail_msg = _retrieval_error_detail(exc)
+        if detail_msg == "Evidence retrieval is unavailable.":
+            detail_msg = str(exc)
         raise HTTPException(
-            status_code=503, detail={"code": "retrieval_unavailable", "message": str(exc)}
+            status_code=503, detail={"code": "retrieval_unavailable", "message": detail_msg}
         ) from exc
 
 
@@ -811,7 +863,7 @@ def evaluation_query_candidates(
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=503, detail="Evidence retrieval is unavailable.") from exc
+        raise HTTPException(status_code=503, detail=_retrieval_error_detail(exc)) from exc
 
 
 @_protected.put(

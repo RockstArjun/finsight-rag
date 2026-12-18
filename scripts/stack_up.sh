@@ -357,5 +357,8 @@ fi
 if is_truthy "${EFFECTIVE_AUTH_ENABLED}"; then
   printf '  Auth Mode        : enabled (admin email: %s)\n' "$(resolve_config_var BOOTSTRAP_ADMIN_EMAIL admin@acme.com)"
 fi
+if ! curl -fsS "http://127.0.0.1:11434/api/tags" >/dev/null 2>&1; then
+  warn "Ollama is not running on 127.0.0.1:11434. BM25 (sparse) works offline; run 'ollama serve' for Dense/Hybrid embeddings and local LLM chat."
+fi
 printf '\n'
 docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}' 2>/dev/null || true

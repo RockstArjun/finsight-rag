@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from finsight.api.openapi import (
     API_CONTACT,
     API_DESCRIPTION,
+    API_LICENSE,
     API_SERVERS,
     API_SUMMARY,
     API_TITLE,
@@ -40,6 +41,7 @@ app = FastAPI(
     description=API_DESCRIPTION,
     version=API_VERSION,
     contact=API_CONTACT,
+    license_info=API_LICENSE,
     servers=API_SERVERS,
     openapi_tags=OPENAPI_TAGS,
     docs_url=None,

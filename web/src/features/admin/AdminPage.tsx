@@ -87,13 +87,21 @@ export function AdminPage({
 
   useEffect(() => {
     if (!authEnabled) return
-    void loadTab()
+    let active = true
+    async function syncTab() {
+      if (!active) return
+      await loadTab()
+    }
+    void syncTab()
+    return () => {
+      active = false
+    }
   }, [authEnabled, loadTab])
 
   if (!authEnabled) {
     return (
       <section className="page-section">
-        <p className="eyebrow">MODULE 04 · ENTERPRISE GOVERNANCE</p>
+        <p className="eyebrow">ENTERPRISE GOVERNANCE</p>
         <h1 className="hero-title">
           Workspace <em>governance</em>
         </h1>
@@ -215,7 +223,7 @@ export function AdminPage({
 
   return (
     <section className="page-section">
-      <p className="eyebrow">MODULE 04 · WORKSPACE GOVERNANCE</p>
+      <p className="eyebrow">WORKSPACE GOVERNANCE</p>
       <div className="admin-header">
         <div>
           <h1 className="hero-title">
