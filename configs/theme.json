@@ -1,0 +1,66 @@
+{
+  "meta": {
+    "name": "FinSight Obsidian",
+    "version": "2.0.0",
+    "colorScheme": "dark"
+  },
+  "colors": {
+    "bg": "#101211",
+    "bgDeep": "#0b0d0c",
+    "sidebar": "#111312",
+    "surface": "#161917",
+    "surfaceElevated": "#1c201d",
+    "surfaceInput": "#111412",
+    "surfaceHover": "#232825",
+    "border": "#282e2a",
+    "borderHover": "#3e4841",
+    "borderActive": "#2f382e",
+    "ink": "#eceee9",
+    "inkSecondary": "#c5cbc4",
+    "inkMuted": "#8b938d",
+    "accent": "#c3ed79",
+    "accentHover": "#d2f58d",
+    "accentSoft": "#1d2418",
+    "accentBorder": "#6f8a46",
+    "accentInk": "#daf0b4",
+    "warnBg": "#211b17",
+    "warnBorder": "#574235",
+    "warnInk": "#e5b794",
+    "success": "#34d399",
+    "successSoft": "rgba(52, 211, 153, 0.12)",
+    "warning": "#fbbf24",
+    "warningSoft": "rgba(251, 191, 36, 0.14)",
+    "danger": "#f87171",
+    "dangerSoft": "rgba(248, 113, 113, 0.14)",
+    "info": "#60a5fa",
+    "infoSoft": "rgba(96, 165, 250, 0.14)",
+    "http": {
+      "get": "#34d399",
+      "getSoft": "rgba(52, 211, 153, 0.12)",
+      "post": "#c3ed79",
+      "postSoft": "rgba(195, 237, 121, 0.14)",
+      "put": "#fbbf24",
+      "putSoft": "rgba(251, 191, 36, 0.14)",
+      "delete": "#f87171",
+      "deleteSoft": "rgba(248, 113, 113, 0.14)"
+    }
+  },
+  "typography": {
+    "googleFontsUrl": "https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap",
+    "fontSans": "'DM Sans', system-ui, -apple-system, sans-serif",
+    "fontDisplay": "'Manrope', system-ui, sans-serif",
+    "fontMono": "'DM Mono', ui-monospace, monospace",
+    "baseSize": "14px"
+  },
+  "radii": {
+    "sm": "6px",
+    "md": "8px",
+    "lg": "10px",
+    "xl": "14px",
+    "pill": "999px"
+  },
+  "shadows": {
+    "modal": "0 24px 60px rgba(0, 0, 0, 0.65)",
+    "card": "0 12px 32px rgba(0, 0, 0, 0.35)"
+  }
+}

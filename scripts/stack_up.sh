@@ -32,6 +32,48 @@ done
 log()  { printf '[INFO] %s\n' "$*"; }
 warn() { printf '[WARN] %s\n' "$*" >&2; }
 
+read_dotenv_var() {
+  local key="$1"
+  local env_file="${REPO_ROOT}/.env"
+  [[ -f "${env_file}" ]] || return 1
+  local line
+  line="$(grep -E "^[[:space:]]*${key}=" "${env_file}" | tail -n 1 || true)"
+  [[ -n "${line}" ]] || return 1
+  local val="${line#*=}"
+  val="${val%$'\r'}"
+  val="${val#"${val%%[![:space:]]*}"}"
+  val="${val%"${val##*[![:space:]]}"}"
+  if [[ "${#val}" -ge 2 ]]; then
+    if [[ ( "${val:0:1}" == '"' && "${val: -1}" == '"' ) || ( "${val:0:1}" == "'" && "${val: -1}" == "'" ) ]]; then
+      val="${val:1:${#val}-2}"
+    fi
+  fi
+  printf '%s' "${val}"
+}
+
+resolve_config_var() {
+  local key="$1"
+  local default_val="${2:-}"
+  local current="${!key-}"
+  if [[ -n "${current}" ]]; then
+    printf '%s' "${current}"
+    return 0
+  fi
+  local from_dotenv
+  from_dotenv="$(read_dotenv_var "${key}" || true)"
+  if [[ -n "${from_dotenv}" ]]; then
+    printf '%s' "${from_dotenv}"
+    return 0
+  fi
+  printf '%s' "${default_val}"
+}
+
+is_truthy() {
+  local raw
+  raw="$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')"
+  [[ "${raw}" == "1" || "${raw}" == "true" || "${raw}" == "yes" || "${raw}" == "on" ]]
+}
+
 ensure_docker() {
   if docker info >/dev/null 2>&1; then
     return 0
@@ -78,7 +120,7 @@ ensure_images() {
   fi
 
   if [[ "${MODE}" == "full" ]] && docker image inspect finsight-rag-api:latest >/dev/null 2>&1; then
-    if ! docker image inspect finsight-rag-worker:latest >/dev/null 2>&1; then
+    if [[ "${FORCE_BUILD}" -eq 1 ]] || ! docker image inspect finsight-rag-worker:latest >/dev/null 2>&1; then
       log "Tagging finsight-rag-worker:latest from finsight-rag-api:latest (skipping duplicate build)..."
       docker tag finsight-rag-api:latest finsight-rag-worker:latest || true
     fi
@@ -163,7 +205,42 @@ raise SystemExit(0 if 'finsight/app' in names else 1)
   fi
 
   run_migrations_with_retry "${py_bin}" "postgresql://postgres:postgres@127.0.0.1:7001/finsight"
+  bootstrap_floci_auth_if_enabled "${py_bin}"
   return 0
+}
+
+bootstrap_floci_auth_if_enabled() {
+  local py_bin="$1"
+  if ! is_truthy "${EFFECTIVE_AUTH_ENABLED}"; then
+    return 0
+  fi
+  if [[ -z "${py_bin}" ]]; then
+    warn "Python not found; skipping Floci RDS enterprise tenant bootstrap."
+    return 0
+  fi
+  local org_slug org_name admin_email admin_pass analyst_email analyst_pass viewer_email viewer_pass
+  org_slug="$(resolve_config_var BOOTSTRAP_ORG_SLUG acme)"
+  org_name="$(resolve_config_var BOOTSTRAP_ORG_NAME "Acme Capital")"
+  admin_email="$(resolve_config_var BOOTSTRAP_ADMIN_EMAIL admin@acme.com)"
+  admin_pass="$(resolve_config_var BOOTSTRAP_ADMIN_PASSWORD AdminPass123!)"
+  analyst_email="$(resolve_config_var BOOTSTRAP_ANALYST_EMAIL analyst@acme.com)"
+  analyst_pass="$(resolve_config_var BOOTSTRAP_ANALYST_PASSWORD AnalystPass123!)"
+  viewer_email="$(resolve_config_var BOOTSTRAP_VIEWER_EMAIL viewer@acme.com)"
+  viewer_pass="$(resolve_config_var BOOTSTRAP_VIEWER_PASSWORD ViewerPass123!)"
+
+  log "AUTH_ENABLED=true: ensuring enterprise tenant '${org_slug}' exists in Floci RDS..."
+  if ! PYTHONPATH="${REPO_ROOT}/src" "${py_bin}" "${REPO_ROOT}/scripts/bootstrap_enterprise.py" \
+    --dsn "postgresql://postgres:postgres@127.0.0.1:7001/finsight" \
+    --org-slug "${org_slug}" \
+    --org-name "${org_name}" \
+    --admin-email "${admin_email}" \
+    --admin-password "${admin_pass}" \
+    --analyst-email "${analyst_email}" \
+    --analyst-password "${analyst_pass}" \
+    --viewer-email "${viewer_email}" \
+    --viewer-password "${viewer_pass}"; then
+    warn "Enterprise bootstrap returned an error (continuing startup)."
+  fi
 }
 
 start_compose_with_fallback() {
@@ -177,10 +254,10 @@ start_compose_with_fallback() {
       DOCKER_OBSERVABILITY_DATABASE_URL="" \
       DOCKER_REDIS_URL="" \
       REDIS_URL="" \
-      AUTH_ENABLED="${AUTH_ENABLED:-false}" \
+      AUTH_ENABLED="${EFFECTIVE_AUTH_ENABLED}" \
       JOB_BACKEND="redis" \
       RATE_LIMIT_BACKEND="redis" \
-      RATE_LIMIT_PER_MINUTE="${RATE_LIMIT_PER_MINUTE:-60}" \
+      RATE_LIMIT_PER_MINUTE="${EFFECTIVE_RATE_LIMIT}" \
       OTEL_EXPORTER_OTLP_ENDPOINT="http://otel-collector:4318/v1/traces" \
       docker compose --profile cloud up -d --no-build; then
       return 0
@@ -194,10 +271,10 @@ start_compose_with_fallback() {
       DOCKER_OBSERVABILITY_DATABASE_URL="" \
       DOCKER_REDIS_URL="" \
       REDIS_URL="" \
-      AUTH_ENABLED="${AUTH_ENABLED:-false}" \
+      AUTH_ENABLED="${EFFECTIVE_AUTH_ENABLED}" \
       JOB_BACKEND="redis" \
       RATE_LIMIT_BACKEND="redis" \
-      RATE_LIMIT_PER_MINUTE="${RATE_LIMIT_PER_MINUTE:-60}" \
+      RATE_LIMIT_PER_MINUTE="${EFFECTIVE_RATE_LIMIT}" \
       OTEL_EXPORTER_OTLP_ENDPOINT="http://otel-collector:4318/v1/traces" \
       docker compose --profile cloud up -d --no-build; then
       return 0
@@ -218,6 +295,9 @@ start_compose_with_fallback() {
 }
 
 # ---- Execution ----
+EFFECTIVE_AUTH_ENABLED="$(resolve_config_var AUTH_ENABLED false)"
+EFFECTIVE_RATE_LIMIT="$(resolve_config_var RATE_LIMIT_PER_MINUTE 60)"
+
 ensure_docker || exit 1
 cleanup_stale_containers
 ensure_images || exit 1
@@ -262,7 +342,9 @@ fi
 
 printf '\n=== FinSight Live Endpoints (%s mode) ===\n' "${ACTIVE_PROFILE}"
 printf '  FinSight UI      : http://localhost:5174\n'
-printf '  FastAPI Docs     : http://localhost:8001/docs\n'
+printf '  Swagger UI       : http://localhost:8001/docs\n'
+printf '  ReDoc            : http://localhost:8001/redoc\n'
+printf '  Theme Workbook   : http://localhost:8001/docs/theme\n'
 printf '  Qdrant Dashboard : http://localhost:6333/dashboard\n'
 if [[ "${ACTIVE_PROFILE}" == "cloud" || "${ACTIVE_PROFILE}" == "observability" ]]; then
   printf '  Jaeger Traces UI : http://localhost:16686\n'
@@ -271,6 +353,9 @@ if [[ "${ACTIVE_PROFILE}" == "cloud" ]]; then
   printf '  Floci AWS Health : http://localhost:4566/_floci/health\n'
   printf '  Floci RDS PgSQL  : postgresql://postgres:postgres@127.0.0.1:7001/finsight\n'
   printf '  Floci Redis      : redis://127.0.0.1:6380/0\n'
+fi
+if is_truthy "${EFFECTIVE_AUTH_ENABLED}"; then
+  printf '  Auth Mode        : enabled (admin email: %s)\n' "$(resolve_config_var BOOTSTRAP_ADMIN_EMAIL admin@acme.com)"
 fi
 printf '\n'
 docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}' 2>/dev/null || true

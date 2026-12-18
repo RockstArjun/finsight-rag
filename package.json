@@ -6,6 +6,7 @@
     "up:local": "bash scripts/stack_up.sh --local",
     "up:build": "bash scripts/stack_up.sh --build",
     "down": "bash scripts/stack_down.sh",
-    "down:deep": "bash scripts/stack_down.sh --deep"
+    "down:deep": "bash scripts/stack_down.sh --deep",
+    "theme:sync": "PYTHONPATH=src .venv/bin/python scripts/sync_theme.py"
   }
 }

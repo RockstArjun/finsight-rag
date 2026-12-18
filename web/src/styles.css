@@ -1,35 +1,14 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+@import './theme/tokens.css';
 
 :root {
-  color-scheme: dark;
-  --bg: #101211;
-  --surface: #161917;
-  --surface-elevated: #1c201d;
-  --surface-input: #111412;
-  --border: #282e2a;
-  --border-hover: #3e4841;
-  --ink: #eceee9;
-  --ink-secondary: #c5cbc4;
-  --ink-muted: #8b938d;
-  --accent: #c3ed79;
-  --accent-soft: #1d2418;
-  --accent-border: #6f8a46;
-  --warn-bg: #211b17;
-  --warn-border: #574235;
-  --warn-ink: #e5b794;
-
-  font-family:
-    'DM Sans',
-    system-ui,
-    -apple-system,
-    sans-serif;
+  font-family: var(--fs-font-sans);
   color: var(--ink);
   background: var(--bg);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   font-weight: 400;
-  font-size: 14px;
+  font-size: var(--fs-base-size);
 }
 
 * {

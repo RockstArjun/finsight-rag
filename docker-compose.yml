@@ -5,7 +5,8 @@ x-api-environment: &api-environment
   BM25_INDEX_PATH: /app/data/processed/bm25_index.module1-v2.json
   EVAL_DATASET_PATH: /app/data/evaluation/queries.jsonl
   OLLAMA_BASE_URL: ${DOCKER_OLLAMA_BASE_URL:-http://host.docker.internal:11434}
-  CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+  CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174
+  FINSIGHT_WEB_URL: ${FINSIGHT_WEB_URL:-http://localhost:5174}
   HF_HOME: /home/app/.cache/huggingface
   AI_DEFAULT_PROVIDER: ${AI_DEFAULT_PROVIDER:-ollama}
   # Durable agent-run storage on PostgreSQL. Empty = process-local memory (inline mode only).

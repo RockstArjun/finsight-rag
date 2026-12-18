@@ -15,9 +15,9 @@ Last verified: 2026-12-18. This is a portfolio project for local research over a
 
 ## Verification recorded
 
-- Python offline suite with branch-aware coverage: **214 passed, 13 skipped** (opt-in live/external provider tests), **85.59% total coverage** against a 75% gate. Module 6 additions coverage: `rate_limit.py` **96%**, `jobs/queue.py` **81%**, `migrations/runner.py` **73%**, `jobs/tasks.py` **71%**, `config/secrets.py` **69%**. CI `ruff check` passed with **0** errors; `pip-audit` (`--no-deps`) and Trivy `image`/`fs` (`HIGH,CRITICAL`, `--ignore-unfixed`) reported **0** fixable vulnerabilities.
+- Python offline suite with branch-aware coverage: **219 passed, 13 skipped** (opt-in live/external provider tests), **85.81% total coverage** against a 75% gate. Module 6 & portal additions coverage: `rate_limit.py` **96%**, `openapi.py` **94%**, `theme.py` **83%**, `jobs/queue.py` **81%**, `migrations/runner.py` **73%**, `jobs/tasks.py` **71%**, `config/secrets.py` **69%**. CI `ruff check` passed with **0** errors; `pip-audit` (`--no-deps`) and Trivy `image`/`fs` (`HIGH,CRITICAL`, `--ignore-unfixed`) reported **0** fixable vulnerabilities.
 - Opt-in live PostgreSQL integration suites (`test_agent_run_postgres.py`, `test_enterprise_postgres.py`, `test_observability_postgres.py`, `test_migrations_postgres.py` inside the single `finsight` DB): **5 passed**.
-- React/Vitest suite: **28 passed** (10 files). Coverage: **85.2% lines**, **82.93% statements**, **73.71% branches**, and **70.92% functions**; thresholds are 75%, 75%, 65%, and 60% respectively. `ObservabilityPage.tsx` is **82.02%** line-covered.
+- React/Vitest suite: **28 passed** (10 files). Coverage: **85.36% lines**, **83.07% statements**, **73.46% branches**, and **70.92% functions**; thresholds are 75%, 75%, 65%, and 60% respectively. `ObservabilityPage.tsx` is **82.02%** line-covered.
 - Frontend Prettier check, TypeScript check, Oxlint (0 errors), and production build pass.
 - Module 6 load testing (`k6 v0.57.0` on Apple M2, 8 cores, 16 GiB RAM): `health.js` **547.56 req/s** (`p95=25.15 ms`, `0%` failed); `retrieval.js` **15.96 req/s** (`p95=167.63 ms`, `0%` failed); `agent_run.js` **4/4** completed (`med=38.32 s`, `p95=46.05 s`). See [LOAD_TEST_REPORT.md](benchmarks/LOAD_TEST_REPORT.md).
 - Module 6 S3 backup/restore (`pg_dump` -> Floci S3 `488,140` bytes, SHA-256 verified -> isolated PG 16 container) and Floci Tier A Terraform (`S3`, `Secrets Manager`, `RDS Postgres`, `ElastiCache Redis`) + worker + OTLP Jaeger checks passed. See [Module 6 Infrastructure guide](modules/MODULE_6_PRODUCTION_INFRASTRUCTURE.md), [Runbooks](runbooks/deploy.md), and [Module 6 tasks](../../specs/007-production-infrastructure/tasks.md).
@@ -33,7 +33,9 @@ Last verified: 2026-12-18. This is a portfolio project for local research over a
 ## Local entry points
 
 - React workbench: <http://localhost:5174>
-- FastAPI docs: <http://localhost:8001/docs>
+- Swagger UI: <http://localhost:8001/docs>
+- ReDoc API reference: <http://localhost:8001/redoc>
+- Theme Workbook: <http://localhost:8001/docs/theme>
 - Qdrant dashboard: <http://localhost:6333/dashboard>
 
 See the [README](../README.md) for commands and module guides for details. Current docs describe implemented code and known evidence gaps; older planning notes are historical where they conflict with this status.

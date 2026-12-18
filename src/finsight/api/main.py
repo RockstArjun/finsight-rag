@@ -6,6 +6,16 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from finsight.api.openapi import (
+    API_CONTACT,
+    API_DESCRIPTION,
+    API_SERVERS,
+    API_SUMMARY,
+    API_TITLE,
+    API_VERSION,
+    OPENAPI_TAGS,
+    configure_openapi,
+)
 from finsight.api.rate_limit import RateLimitExceededError
 from finsight.api.routes import router
 from finsight.config.secrets import load_startup_secrets
@@ -24,7 +34,17 @@ from finsight.observability.models import TelemetryStoreError
 from finsight.runtime.errors import RunStorageError
 
 load_startup_secrets()
-app = FastAPI(title="FinSight Retrieval Lab", version="2.0.0")
+app = FastAPI(
+    title=API_TITLE,
+    summary=API_SUMMARY,
+    description=API_DESCRIPTION,
+    version=API_VERSION,
+    contact=API_CONTACT,
+    servers=API_SERVERS,
+    openapi_tags=OPENAPI_TAGS,
+    docs_url=None,
+    redoc_url=None,
+)
 origins = os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
 app.add_middleware(
     CORSMiddleware,
@@ -40,6 +60,7 @@ app.add_middleware(
     ],
 )
 app.include_router(router)
+configure_openapi(app)
 
 
 @app.middleware("http")

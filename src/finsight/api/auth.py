@@ -118,8 +118,8 @@ def _extract_bearer_token(authorization: str | None) -> str | None:
 
 
 def get_current_principal(
-    authorization: str | None = Header(default=None, alias="Authorization"),
-    x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+    authorization: str | None = Header(default=None, alias="Authorization", include_in_schema=False),
+    x_api_key: str | None = Header(default=None, alias="X-API-Key", include_in_schema=False),
 ) -> Principal:
     if not auth_enabled() and not authorization and not x_api_key:
         return local_dev_principal()
