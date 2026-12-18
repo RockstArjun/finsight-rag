@@ -261,11 +261,29 @@ def _otlp_attr(key: str, value: Any) -> dict[str, Any]:
 
 def to_otlp_payload(trace: TelemetryTrace, spans: list[TelemetrySpan]) -> dict[str, Any]:
     """Serialize a trace and its spans into W3C/OTLP JSON format."""
-    otlp_spans = [
-        {
+    effective_spans = list(spans)
+    if not effective_spans:
+        effective_spans.append(
+            TelemetrySpan(
+                span_id=trace.trace_id[:16],
+                trace_id=trace.trace_id,
+                parent_span_id=None,
+                org_id=trace.org_id,
+                name=trace.operation,
+                kind="workflow",
+                status=trace.status,
+                duration_ms=trace.duration_ms,
+                attributes=dict(trace.attributes),
+                started_at=trace.started_at,
+                ended_at=trace.ended_at,
+            )
+        )
+
+    otlp_spans = []
+    for span in effective_spans:
+        span_payload: dict[str, Any] = {
             "traceId": span.trace_id,
             "spanId": span.span_id,
-            "parentSpanId": span.parent_span_id or "",
             "name": span.name,
             "kind": 1,
             "startTimeUnixNano": str(int(span.started_at * 1_000_000_000)),
@@ -276,8 +294,9 @@ def to_otlp_payload(trace: TelemetryTrace, spans: list[TelemetrySpan]) -> dict[s
             ],
             "status": {"code": 2 if span.status == "error" else 1},
         }
-        for span in spans
-    ]
+        if span.parent_span_id:
+            span_payload["parentSpanId"] = span.parent_span_id
+        otlp_spans.append(span_payload)
     return {
         "resourceSpans": [
             {

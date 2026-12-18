@@ -2,7 +2,7 @@
 
 FinSight is an evolving portfolio project for researching public-company filings with evidence-backed answers. The project is being developed in six staged modules, starting with retrieval quality and progressing toward provider reliability, controlled workflows, tenant security, observability, and deployment.
 
-> **Current state:** Modules 1–5 are implemented on the current feature branch: retrieval workbench and evaluation (Module 1), local-first multi-provider AI gateway (Module 2), bounded agent runtime with PostgreSQL durable run storage (Module 3), multi-tenant enterprise authentication/RBAC/quotas/audit (Module 4), and end-to-end AI observability with tracing, citation validation, and alerting (Module 5). See [current state](docs/CURRENT_STATE.md) and the module-specific guides for limitations.
+> **Current state:** All six planned modules (Modules 1–6) are implemented: retrieval workbench and evaluation (Module 1), local-first multi-provider AI gateway (Module 2), bounded agent runtime with PostgreSQL durable run storage (Module 3), multi-tenant enterprise authentication/RBAC/quotas/audit (Module 4), end-to-end AI observability with tracing, citation validation, and alerting (Module 5), and production infrastructure with lockfiles, security scans, SQL migrations, Redis/RQ workers, shared rate limiting, OTel/Jaeger, k6 benchmarks, S3 backups, and Floci/Terraform provisioning (Module 6). See [current state](docs/CURRENT_STATE.md) and the module-specific guides for limitations.
 
 ## Product goal
 
@@ -30,9 +30,11 @@ Each module has a problem statement, bounded scope, learning outcomes, and evide
 - [Module 3 controlled agent runtime](docs/modules/MODULE_3_CONTROLLED_AGENT_RUNTIME.md)
 - [Module 4 enterprise backend](docs/modules/MODULE_4_ENTERPRISE_BACKEND.md)
 - [Module 5 AI observability](docs/modules/MODULE_5_AI_OBSERVABILITY.md)
+- [Module 6 production infrastructure](docs/modules/MODULE_6_PRODUCTION_INFRASTRUCTURE.md)
 - [Module 3 feature specification](specs/004-controlled-agent-runtime/spec.md)
 - [Module 4 feature specification](specs/005-enterprise-backend/spec.md)
 - [Module 5 feature specification](specs/006-ai-observability/spec.md)
+- [Module 6 feature specification](specs/007-production-infrastructure/spec.md)
 - [Current implementation assessment](docs/CURRENT_STATE.md)
 - [CI, pull request, and branch rules guide](docs/CI_AND_PULL_REQUESTS.md)
 - [Industry landscape](docs/INDUSTRY_LANDSCAPE.md)
@@ -54,6 +56,18 @@ The run and verification commands below match the current code. Do not treat the
 
 Docker Compose runs the React frontend, FastAPI backend, and Qdrant locally. On macOS, Ollama can stay installed on the host; the API container reaches it through `host.docker.internal`. Keep Docker Desktop and Ollama running.
 
+```bash
+# One-command full stack (Floci + Terraform + Worker + OTel/Jaeger + API + Web + Qdrant, with fallbacks)
+npm run up
+# Tear down everything cleanly + reclaim Docker build cache / dangling images
+npm run down
+# Lightweight 3-container mode only (qdrant + api + web)
+npm run up:local
+# Deep reclaim (also removes unused images; preserves ./data/qdrant_storage & host PostgreSQL)
+npm run down:deep
+```
+
+Or invoke Docker Compose directly:
 ```bash
 # Build the frontend and API images, then start all services
 docker compose up --build -d
@@ -145,3 +159,9 @@ See [Module 4 Enterprise Backend](docs/modules/MODULE_4_ENTERPRISE_BACKEND.md) a
 Module 5 adds end-to-end W3C/OTLP-compatible tracing across API requests (`X-Correlation-ID`), retrieval, reranking, agent transitions, provider fallback attempts, and citation validation (`validate_citations`). Telemetry traces, spans, and per-org alert rules persist in the single `finsight` PostgreSQL database (`OBSERVABILITY_DATABASE_URL`, falling back to `ENTERPRISE_DATABASE_URL` / `AGENT_RUN_DATABASE_URL`), with optional best-effort export to `OTEL_EXPORTER_OTLP_ENDPOINT` and a tenant-scoped React **Observability** dashboard for `analyst` and `admin` roles.
 
 See [Module 5 AI Observability](docs/modules/MODULE_5_AI_OBSERVABILITY.md) for redaction guarantees, alert thresholds, and retention details.
+
+## Production Infrastructure (Module 6)
+
+Module 6 adds `uv` lockfiles, pinned multi-arch image digests, CI `pip-audit` + Trivy scans, versioned PostgreSQL migrations (`make migrate`), an optional Redis + RQ background worker (`JOB_BACKEND=redis`, `--profile worker`), shared per-principal rate limiting (`RATE_LIMIT_BACKEND`), an OTel Collector + Jaeger trace viewer (`--profile observability`), `k6` load-test scripts (`make loadtest`), S3 PostgreSQL backup/restore scripts (`make backup` / `make restore`), operational runbooks under `docs/runbooks/`, and Terraform modules targeting Floci (`--profile cloud`, `make infra-up`) or AWS.
+
+See [Module 6 Production Infrastructure](docs/modules/MODULE_6_PRODUCTION_INFRASTRUCTURE.md), [Load Test Report](docs/benchmarks/LOAD_TEST_REPORT.md), and [Module 6 Quickstart](specs/007-production-infrastructure/quickstart.md) for setup and verified benchmarks.

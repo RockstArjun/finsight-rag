@@ -166,13 +166,14 @@ class PostgresRunRepository:
             return cur.fetchone() is not None
 
     def save(self, run: AgentRun) -> None:
+        guard = "" if run.status == "cancelled" else " AND status != 'cancelled'"
         with self._cursor() as cur:
             cur.execute(
                 f"""
                 UPDATE {self._table}
                    SET status = %s, trace = %s::jsonb, evidence = %s::jsonb,
                        calculations = %s::jsonb, answer = %s, error = %s, updated_at = %s
-                 WHERE run_id = %s
+                 WHERE run_id = %s{guard}
                 """,
                 (
                     run.status,

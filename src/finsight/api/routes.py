@@ -16,6 +16,7 @@ from finsight.api.auth import (
     require_permission,
     resolve_route_principal,
 )
+from finsight.api.rate_limit import enforce_anon_rate_limit, enforce_rate_limit
 from finsight.api.schemas import (
     AgentRunRequest,
     AgentRunResponse,
@@ -63,9 +64,13 @@ from finsight.enterprise.models import (
     QuotaExceededError,
 )
 
-router = APIRouter(prefix="/api/v1")
+router = APIRouter()
+_public = APIRouter(prefix="/api/v1")
 
 _AUTH_PRINCIPAL = Depends(get_current_principal)
+_RATE_LIMIT = Depends(enforce_rate_limit)
+_ANON_RATE_LIMIT = Depends(enforce_anon_rate_limit)
+_protected = APIRouter(prefix="/api/v1", dependencies=[_RATE_LIMIT])
 _PERM_ADMIN_KEYS = Depends(require_permission("admin:keys"))
 _PERM_DOCS_READ = Depends(require_permission("documents:read"))
 _PERM_DOCS_WRITE = Depends(require_permission("documents:write"))
@@ -94,20 +99,20 @@ def _accepts_kwarg(fn: Any, kwarg: str) -> bool:
     )
 
 
-@router.post("/auth/login", response_model=LoginResponse)
+@_public.post("/auth/login", response_model=LoginResponse, dependencies=[_ANON_RATE_LIMIT])
 def auth_login(request: LoginRequest) -> LoginResponse:
     svc = auth.get_enterprise_service()
     payload = svc.login(request.email, request.password)
     return LoginResponse.model_validate(payload)
 
 
-@router.get("/auth/me", response_model=AuthMeResponse)
+@_protected.get("/auth/me", response_model=AuthMeResponse)
 def auth_me(principal: Principal = _AUTH_PRINCIPAL) -> AuthMeResponse:
     resolved = resolve_route_principal(principal)
     return AuthMeResponse(principal=PrincipalResponse.model_validate(resolved.to_dict()))
 
 
-@router.get("/admin/keys", response_model=list[ApiKeyPublicResponse])
+@_protected.get("/admin/keys", response_model=list[ApiKeyPublicResponse])
 def admin_list_keys(
     principal: Principal = _PERM_ADMIN_KEYS,
 ) -> list[ApiKeyPublicResponse]:
@@ -116,7 +121,7 @@ def admin_list_keys(
     return [ApiKeyPublicResponse.model_validate(item) for item in keys]
 
 
-@router.post("/admin/keys", response_model=CreateApiKeyResponse, status_code=201)
+@_protected.post("/admin/keys", response_model=CreateApiKeyResponse, status_code=201)
 def admin_create_key(
     request: CreateApiKeyRequest,
     principal: Principal = _PERM_ADMIN_KEYS,
@@ -134,7 +139,7 @@ def admin_create_key(
     return CreateApiKeyResponse.model_validate(created)
 
 
-@router.post("/admin/keys/{key_id}/rotate", response_model=RotateApiKeyResponse)
+@_protected.post("/admin/keys/{key_id}/rotate", response_model=RotateApiKeyResponse)
 def admin_rotate_key(
     key_id: str,
     principal: Principal = _PERM_ADMIN_KEYS,
@@ -146,7 +151,7 @@ def admin_rotate_key(
     return RotateApiKeyResponse.model_validate(rotated)
 
 
-@router.post("/admin/keys/{key_id}/revoke", response_model=RevokeApiKeyResponse)
+@_protected.post("/admin/keys/{key_id}/revoke", response_model=RevokeApiKeyResponse)
 def admin_revoke_key(
     key_id: str,
     principal: Principal = _PERM_ADMIN_KEYS,
@@ -158,7 +163,7 @@ def admin_revoke_key(
     return RevokeApiKeyResponse.model_validate(revoked)
 
 
-@router.get("/admin/documents", response_model=list[PrivateDocumentResponse])
+@_protected.get("/admin/documents", response_model=list[PrivateDocumentResponse])
 def admin_list_documents(
     principal: Principal = _PERM_DOCS_READ,
 ) -> list[PrivateDocumentResponse]:
@@ -167,7 +172,7 @@ def admin_list_documents(
     return [PrivateDocumentResponse.model_validate(doc) for doc in docs]
 
 
-@router.post("/admin/documents", response_model=PrivateDocumentResponse, status_code=201)
+@_protected.post("/admin/documents", response_model=PrivateDocumentResponse, status_code=201)
 def admin_create_document(
     request: CreatePrivateDocumentRequest,
     principal: Principal = _PERM_DOCS_WRITE,
@@ -187,7 +192,7 @@ def admin_create_document(
     return PrivateDocumentResponse.model_validate(doc)
 
 
-@router.delete("/admin/documents/{document_id}", response_model=DeletePrivateDocumentResponse)
+@_protected.delete("/admin/documents/{document_id}", response_model=DeletePrivateDocumentResponse)
 def admin_delete_document(
     document_id: str,
     principal: Principal = _PERM_DOCS_DELETE,
@@ -199,7 +204,7 @@ def admin_delete_document(
     return DeletePrivateDocumentResponse.model_validate(deleted)
 
 
-@router.get("/admin/quotas", response_model=QuotaStatusResponse)
+@_protected.get("/admin/quotas", response_model=QuotaStatusResponse)
 def admin_get_quotas(
     principal: Principal = _PERM_ADMIN_QUOTAS,
 ) -> QuotaStatusResponse:
@@ -208,7 +213,7 @@ def admin_get_quotas(
     return QuotaStatusResponse.model_validate(status)
 
 
-@router.put("/admin/quotas", response_model=QuotaStatusResponse)
+@_protected.put("/admin/quotas", response_model=QuotaStatusResponse)
 def admin_update_quotas(
     request: UpdateQuotaRequest,
     principal: Principal = _PERM_ADMIN_QUOTAS,
@@ -224,7 +229,7 @@ def admin_update_quotas(
     return QuotaStatusResponse.model_validate(status)
 
 
-@router.post("/admin/runs/purge", response_model=PurgeRunsResponse)
+@_protected.post("/admin/runs/purge", response_model=PurgeRunsResponse)
 def admin_purge_runs(
     request: PurgeRunsRequest | None = None,
     principal: Principal = _PERM_ADMIN_PURGE,
@@ -235,7 +240,7 @@ def admin_purge_runs(
     return PurgeRunsResponse.model_validate(result)
 
 
-@router.get("/admin/audit", response_model=list[AuditEventResponse])
+@_protected.get("/admin/audit", response_model=list[AuditEventResponse])
 def admin_list_audit(
     limit: int = Query(default=50, ge=1, le=200),
     action: str | None = Query(default=None),
@@ -246,7 +251,7 @@ def admin_list_audit(
     return [AuditEventResponse.model_validate(event) for event in events]
 
 
-@router.get("/observability/summary", response_model=ObservabilitySummaryResponse)
+@_protected.get("/observability/summary", response_model=ObservabilitySummaryResponse)
 def observability_summary(
     hours: int = Query(default=24, ge=1, le=720),
     principal: Principal = _PERM_OBS_READ,
@@ -261,7 +266,7 @@ def observability_summary(
     return ObservabilitySummaryResponse.model_validate(payload)
 
 
-@router.get("/observability/traces")
+@_protected.get("/observability/traces")
 def observability_list_traces(
     limit: int = Query(default=50, ge=1, le=200),
     status: str | None = Query(default=None),
@@ -279,7 +284,7 @@ def observability_list_traces(
     )
 
 
-@router.get("/observability/traces/{trace_id}", response_model=TraceDetailResponse)
+@_protected.get("/observability/traces/{trace_id}", response_model=TraceDetailResponse)
 def observability_get_trace(
     trace_id: str,
     principal: Principal = _PERM_OBS_READ,
@@ -291,7 +296,7 @@ def observability_get_trace(
     return TraceDetailResponse.model_validate(detail)
 
 
-@router.get("/observability/traces/{trace_id}/otlp")
+@_protected.get("/observability/traces/{trace_id}/otlp")
 def observability_get_trace_otlp(
     trace_id: str,
     principal: Principal = _PERM_OBS_READ,
@@ -303,7 +308,7 @@ def observability_get_trace_otlp(
     return otlp
 
 
-@router.put("/observability/thresholds", response_model=AlertThresholdsResponse)
+@_protected.put("/observability/thresholds", response_model=AlertThresholdsResponse)
 def observability_update_thresholds(
     request: UpdateAlertThresholdsRequest,
     principal: Principal = _PERM_OBS_MANAGE,
@@ -321,7 +326,7 @@ def observability_update_thresholds(
     return AlertThresholdsResponse.model_validate(updated)
 
 
-@router.post("/observability/purge", response_model=PurgeTelemetryResponse)
+@_protected.post("/observability/purge", response_model=PurgeTelemetryResponse)
 def observability_purge(
     request: PurgeTelemetryRequest | None = None,
     principal: Principal = _PERM_OBS_MANAGE,
@@ -334,7 +339,7 @@ def observability_purge(
     return PurgeTelemetryResponse.model_validate(result)
 
 
-@router.post("/agents/runs", response_model=AgentRunResponse, status_code=202)
+@_protected.post("/agents/runs", response_model=AgentRunResponse, status_code=202)
 def create_agent_run(
     request: AgentRunRequest,
     idempotency_key: str = Header(alias="Idempotency-Key"),
@@ -356,7 +361,7 @@ def create_agent_run(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
-@router.get("/agents/runs/{run_id}", response_model=AgentRunResponse)
+@_protected.get("/agents/runs/{run_id}", response_model=AgentRunResponse)
 def read_agent_run(
     run_id: str,
     principal: Principal = _PERM_AGENTS_READ,
@@ -373,7 +378,7 @@ def read_agent_run(
     return AgentRunResponse.model_validate(run)
 
 
-@router.post("/agents/runs/{run_id}/cancel", response_model=AgentRunResponse)
+@_protected.post("/agents/runs/{run_id}/cancel", response_model=AgentRunResponse)
 def stop_agent_run(
     run_id: str,
     principal: Principal = _PERM_AGENTS_WRITE,
@@ -390,12 +395,12 @@ def stop_agent_run(
     return AgentRunResponse.model_validate(run)
 
 
-@router.get("/health", response_model=HealthResponse)
+@_public.get("/health", response_model=HealthResponse)
 def health():
     return HealthResponse.model_validate(services.health())
 
 
-@router.post("/retrieval/search", response_model=SearchResponse)
+@_protected.post("/retrieval/search", response_model=SearchResponse)
 def retrieval_search(
     request: SearchRequest,
     principal: Principal = _PERM_RETRIEVAL_READ,
@@ -432,7 +437,7 @@ def retrieval_search(
         ) from exc
 
 
-@router.get("/evaluation/status", response_model=EvaluationStatus)
+@_protected.get("/evaluation/status", response_model=EvaluationStatus)
 def evaluation_status(
     principal: Principal = _PERM_EVAL_READ,
 ):
@@ -440,7 +445,7 @@ def evaluation_status(
     return EvaluationStatus.model_validate(services.evaluation_status())
 
 
-@router.get("/evaluation/report", response_model=EvaluationReport)
+@_protected.get("/evaluation/report", response_model=EvaluationReport)
 def evaluation_report(
     principal: Principal = _PERM_EVAL_READ,
 ):
@@ -448,7 +453,7 @@ def evaluation_report(
     return EvaluationReport.model_validate(services.evaluation_report())
 
 
-@router.get("/evaluation/queries", response_model=list[EvaluationQuery])
+@_protected.get("/evaluation/queries", response_model=list[EvaluationQuery])
 def evaluation_queries(
     principal: Principal = _PERM_EVAL_READ,
 ):
@@ -456,7 +461,7 @@ def evaluation_queries(
     return services.evaluation_queries()
 
 
-@router.get("/evaluation/queries/{query_id}/candidates", response_model=SearchResponse)
+@_protected.get("/evaluation/queries/{query_id}/candidates", response_model=SearchResponse)
 def evaluation_query_candidates(
     query_id: str,
     mode: str = "hybrid",
@@ -480,7 +485,7 @@ def evaluation_query_candidates(
         raise HTTPException(status_code=503, detail="Evidence retrieval is unavailable.") from exc
 
 
-@router.put("/evaluation/queries/{query_id}/judgments", response_model=JudgmentResponse)
+@_protected.put("/evaluation/queries/{query_id}/judgments", response_model=JudgmentResponse)
 def save_evaluation_judgments(
     query_id: str,
     request: JudgmentRequest,
@@ -512,7 +517,7 @@ def save_evaluation_judgments(
         raise HTTPException(status_code=503, detail="The review could not be saved.") from exc
 
 
-@router.post("/evaluation/run", response_model=EvaluationJobStatus, status_code=202)
+@_protected.post("/evaluation/run", response_model=EvaluationJobStatus, status_code=202)
 def start_evaluation(
     request: EvaluationRunRequest,
     principal: Principal = _PERM_EVAL_WRITE,
@@ -528,7 +533,7 @@ def start_evaluation(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
-@router.get("/evaluation/run", response_model=EvaluationJobStatus)
+@_protected.get("/evaluation/run", response_model=EvaluationJobStatus)
 def evaluation_job_status(
     principal: Principal = _PERM_EVAL_READ,
 ):
@@ -536,7 +541,7 @@ def evaluation_job_status(
     return services.evaluation_job_status()
 
 
-@router.get("/gateway/providers", response_model=GatewayCatalog)
+@_protected.get("/gateway/providers", response_model=GatewayCatalog)
 def gateway_providers(
     principal: Principal = _PERM_GATEWAY_READ,
 ):
@@ -544,7 +549,7 @@ def gateway_providers(
     return services.gateway_provider_catalog()
 
 
-@router.post("/gateway/chat/stream")
+@_protected.post("/gateway/chat/stream")
 async def gateway_chat_stream(
     request: ResearchChatRequest,
     principal: Principal = _PERM_GATEWAY_CHAT,
@@ -575,3 +580,7 @@ async def gateway_chat_stream(
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+router.include_router(_public)
+router.include_router(_protected)

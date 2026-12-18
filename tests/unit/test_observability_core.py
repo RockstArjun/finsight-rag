@@ -192,3 +192,16 @@ def test_observability_service_summary_reconciliation_and_alerts():
     purged = svc.purge_expired("org-1", older_than_days=0)
     assert purged["purged_count"] == 2
     assert svc.list_traces("org-1") == []
+
+
+def test_to_otlp_payload_synthesizes_root_span_when_empty():
+    recorder = TraceRecorder(operation="eval.run", endpoint="/api/v1/evaluation/run", org_id="org-1")
+    with recorder:
+        pass
+    trace, spans = recorder.finish()
+    assert spans == []
+    payload = to_otlp_payload(trace, spans)
+    otlp_spans = payload["resourceSpans"][0]["scopeSpans"][0]["spans"]
+    assert len(otlp_spans) == 1
+    assert otlp_spans[0]["name"] == "eval.run"
+    assert "parentSpanId" not in otlp_spans[0]

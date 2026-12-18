@@ -49,6 +49,8 @@ class HealthResponse(BaseModel):
     auth_enabled: bool = False
     enterprise_store: str = "disabled"
     observability_store: str = "memory"
+    job_backend: str = "inline"
+    rate_limit_backend: str = "off"
 
 
 class EvaluationStatus(BaseModel):

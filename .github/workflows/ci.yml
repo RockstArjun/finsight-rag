@@ -26,8 +26,54 @@ jobs:
           cache-dependency-path: requirements.txt
       - run: python -m pip install --upgrade pip
       - run: pip install -r requirements.txt
-      - run: ruff check src/finsight/api src/finsight/enterprise src/finsight/evaluation src/finsight/llm src/finsight/observability src/finsight/runtime src/finsight/tools tests/unit tests/security tests/integration/test_enterprise_postgres.py tests/integration/test_observability_postgres.py scripts/run_eval.py scripts/bootstrap_enterprise.py
+      - run: ruff check src/finsight/api src/finsight/config src/finsight/enterprise src/finsight/evaluation src/finsight/jobs src/finsight/llm src/finsight/migrations src/finsight/observability src/finsight/runtime src/finsight/tools tests/unit tests/security tests/integration/test_enterprise_postgres.py tests/integration/test_migrations_postgres.py tests/integration/test_observability_postgres.py scripts/run_eval.py scripts/bootstrap_enterprise.py scripts/migrate.py ops/backup
       - run: make test-coverage
+
+  supply-chain:
+    name: Python & filesystem supply-chain scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip pip-audit
+      - run: pip-audit --no-deps --disable-pip -r requirements-api.lock
+      - run: pip-audit --no-deps --disable-pip -r requirements.lock
+      - name: Trivy filesystem scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+  docker-build:
+    name: Container build & image vulnerability scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build API image
+        run: docker build -t finsight-api:ci .
+      - name: Build Web image
+        run: docker build -t finsight-web:ci ./web
+      - name: Trivy API image scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: image
+          image-ref: finsight-api:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Trivy Web image scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: image
+          image-ref: finsight-web:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
 
   frontend:
     name: Frontend tests and coverage

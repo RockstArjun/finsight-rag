@@ -1,6 +1,6 @@
 # FinSight 2.0 — Execution Plan
 
-This is the working plan for six sequential learning modules. Each module begins with a focused spec and ends with reviewable evidence. Modules 1 and 2 have been implemented; Module 3 is the next planned milestone. See each module guide for implementation details and verification evidence.
+This is the working plan for six sequential learning modules. Each module begins with a focused spec and ends with reviewable evidence. Modules 1–6 have been implemented and verified across local benchmarks, security tests, and reproducible Docker/Floci profiles. See [CURRENT_STATE.md](CURRENT_STATE.md) and each module guide for implementation details and verification evidence.
 
 ## Delivery rules
 
