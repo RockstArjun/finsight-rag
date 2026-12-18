@@ -11,8 +11,10 @@ export type WorkbenchPage =
   | 'agents'
   | 'observability'
   | 'admin'
+  | 'handbook'
 
 const navigation: { id: WorkbenchPage; label: string; icon: string }[] = [
+  { id: 'handbook', label: 'Platform Handbook', icon: '📖' },
   { id: 'retrieval', label: 'Retrieval lab', icon: '⌕' },
   { id: 'evaluation', label: 'Evaluation review', icon: '◫' },
   { id: 'gateway', label: 'AI research chat', icon: '✳' },

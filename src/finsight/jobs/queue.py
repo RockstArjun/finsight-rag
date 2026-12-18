@@ -80,7 +80,7 @@ class JobBackend(Protocol):
 
 
 class InlineJobBackend:
-    """In-process ThreadPoolExecutor backend preserving Module 1-5 default behavior."""
+    """In-process ThreadPoolExecutor backend preserving default inline execution behavior."""
 
     @property
     def mode(self) -> JobBackendMode:

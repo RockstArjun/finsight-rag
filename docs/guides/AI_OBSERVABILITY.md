@@ -1,11 +1,11 @@
-# Module 5 — AI Observability
+# AI Observability & Tracing Guide
 
-**Status:** Implemented and verified on branch `codex/module-5-ai-observability`  
+**Status:** Implemented and merged on `main`.  
 **Spec Kit Artifacts:** [spec.md](../../specs/006-ai-observability/spec.md), [plan.md](../../specs/006-ai-observability/plan.md), [data-model.md](../../specs/006-ai-observability/data-model.md), [contracts/observability-api.md](../../specs/006-ai-observability/contracts/observability-api.md), [tasks.md](../../specs/006-ai-observability/tasks.md)
 
 ## 1. Architecture Summary
 
-Module 5 adds end-to-end tracing, privacy-preserving redaction, deterministic citation validation, OTLP-compatible export, configurable alerting thresholds, and a tenant-scoped React Observability dashboard on top of the existing single PostgreSQL `finsight` database:
+The AI Observability layer adds end-to-end tracing, privacy-preserving redaction, deterministic citation validation, OTLP-compatible export, configurable alerting thresholds, and a tenant-scoped React Observability dashboard on top of the existing single PostgreSQL `finsight` database:
 
 - **Core Package (`src/finsight/observability/`)**:
   - `models.py`: `TelemetryTrace`, `TelemetrySpan`, `AlertThresholds`, `ActiveAlert`, `TelemetryStoreError`.

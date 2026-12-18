@@ -15,7 +15,7 @@ Secrets managed at runtime (`AUTH_JWT_SECRET`, database DSNs, `REDIS_URL`) must 
 3. Note: Existing user JWTs signed with the prior secret immediately become invalid and users re-authenticate via `POST /api/v1/auth/login`. API keys remain valid because they are hashed independently in `api_keys`.
 
 ## 2. Rotating Tenant API Keys (Zero Downtime)
-Admins rotate tenant API keys via Module 4 atomic rotation (old key is revoked inside the same transaction as issuing the replacement):
+Admins rotate tenant API keys via atomic transaction rotation (old key is revoked inside the same transaction as issuing the replacement):
 - API: `POST /api/v1/admin/keys/{key_id}/rotate`
 - UI: **Workspace Admin -> API Keys -> Rotate**
 

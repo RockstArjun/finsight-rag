@@ -1,7 +1,7 @@
-# FinSight 2.0 — Production Load Test & Bottleneck Report (Module 6)
+# FinSight 2.0 — Production Load Test & Bottleneck Report
 
 **Date**: 2026-12-18  
-**Branch**: `codex/module-6-production-infrastructure` (`k6 v0.57.0`)  
+**Suite**: `k6 v0.57.0` (`loadtest/k6/`)  
 
 ## 1. Environment & Workload Profile
 
@@ -33,6 +33,6 @@
 ## 4. Identified Bottlenecks & Limitations
 
 1. **Local LLM Synthesis Latency**: End-to-end `agent_run.js` (~38s median) and `chat_optional.js` (~31.5s warm) are bound almost entirely by local `gemma4:12b-mlx` generation in Ollama on an 8-core Apple M2 rather than FastAPI or Qdrant. Cloud providers or smaller quantized local models directly reduce tail latency.
-2. **Single-Worker Retrieval Contention**: Running `uvicorn` with 1 worker serializes synchronous CPU-bound query embedding (`bge-m3` via Ollama/CPU) and BM25 scoring under higher concurrency (`max = 1.85 s`). Horizontal scaling of stateless API replicas behind a load balancer requires shared rate limiting (`RATE_LIMIT_BACKEND=redis`) and externalized job execution (`JOB_BACKEND=redis`), both added in Module 6.
+2. **Single-Worker Retrieval Contention**: Running `uvicorn` with 1 worker serializes synchronous CPU-bound query embedding (`bge-m3` via Ollama/CPU) and BM25 scoring under higher concurrency (`max = 1.85 s`). Horizontal scaling of stateless API replicas behind a load balancer requires shared rate limiting (`RATE_LIMIT_BACKEND=redis`) and externalized job execution (`JOB_BACKEND=redis`), both supported by the production infrastructure layer.
 3. **Long-Running Jobs vs. API Threads**: Without `JOB_BACKEND=redis`, agent runs and evaluation jobs share API worker process pools and memory. Offloading them to `finsight-worker` (`rq`) isolates API request latency from heavy background evaluations (such as CPU cross-encoder reranking).
 4. **Measurement Scope**: Load tests ran on a single local Docker Desktop host (macOS VM overhead) against 11,712 chunks rather than a multi-node network topology; cloud-hosted latency/network hops are not represented here.

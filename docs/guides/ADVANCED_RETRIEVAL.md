@@ -1,4 +1,4 @@
-# Module 1 — Advanced Retrieval Engine
+# Advanced Retrieval Engine Guide
 
 **Status:** Implementation and local end-to-end acceptance checks are complete; formal retrieval-quality acceptance still needs reviewed evidence judgments.
 **Goal:** make retrieval quality reproducible and explainable before adding more agent complexity.  
@@ -109,13 +109,13 @@ Based on benchmark evidence, address these in order:
 
 The sequence matters: query decomposition and parent-child retrieval should not hide unstable IDs or broken metadata, and a reranker should not be credited for behavior the retrieval evaluation cannot isolate.
 
-## 5. Module boundaries: what we will not build here
+## 5. Scope boundaries: what this subsystem delegates elsewhere
 
-- Multi-provider gateway, fallback, token/cost tracking (Module 2).
-- Full agent runtime, human approval flow, and persistent state (Module 3).
-- Authentication, organizations, RBAC, tenant isolation, and quotas (Module 4).
-- Full tracing/dashboard platform (Module 5); Module 1 records enough local timings/configuration to benchmark.
-- Redis, queue, cloud deployment, Kubernetes, autoscaling (Module 6).
+- Multi-provider gateway, fallback, token/cost tracking (AI Gateway).
+- Full agent runtime, human approval flow, and persistent state (Controlled Agent Runtime).
+- Authentication, organizations, RBAC, tenant isolation, and quotas (Enterprise Security).
+- Full tracing/dashboard platform (AI Observability); Retrieval records local timings/configuration to benchmark.
+- Redis, queue, cloud deployment, Kubernetes, autoscaling (Production Infrastructure).
 - Full corrective/self-RAG loops and multiple LLM graders. First establish retrieval and evidence quality.
 
 ## 6. Planned repository touchpoints
@@ -137,7 +137,7 @@ These touchpoints may change after repository exploration. We will review existi
 
 ## 7. Acceptance criteria
 
-Module 1 is complete when:
+The Advanced Retrieval milestone is complete when:
 
 1. Dataset items have reviewed source/evidence judgments and explicit query categories.
 2. Re-ingestion produces stable source/evidence identity and does not drop a previous good index on failure.
@@ -145,11 +145,11 @@ Module 1 is complete when:
 4. Recall@5, Recall@10, MRR, and NDCG@10 are computed from relevance judgments; the report includes latency and error slices.
 5. At least one table and one multi-period/cross-company case have traceable evidence and documented limitations.
 6. Findings explain which configuration works for which query types; no unqualified “best retrieval” claim is made from one aggregate metric.
-7. README and module report state what is implemented, what remains incomplete, and how to reproduce the benchmark.
+7. README and capability guide state what is implemented, what remains incomplete, and how to reproduce the benchmark.
 
 ## 8. Spec Kit feature in progress
 
-The first bounded slice is **“Deterministic Filing Chunks”** in `specs/001-deterministic-filing-chunks/`. It defines stable IDs and section-safe chunking, with an executable focused test suite. The spec intentionally does not change persisted indexes or claim a retrieval-quality improvement. Next Module 1 slices should add tests and implementation for typed metadata filters, fusion and BM25 corpus consistency, reranking boundaries, and judged retrieval metrics/benchmark reports.
+The first bounded slice is **“Deterministic Filing Chunks”** in `specs/001-deterministic-filing-chunks/`. It defines stable IDs and section-safe chunking, with an executable focused test suite. The spec intentionally does not change persisted indexes or claim a retrieval-quality improvement. Subsequent retrieval slices added tests and implementation for typed metadata filters, fusion and BM25 corpus consistency, reranking boundaries, and judged retrieval metrics/benchmark reports.
 
 ## 9. Risks and decisions to resolve during specification
 
@@ -188,7 +188,7 @@ The stale-index mismatch was found before reporting any quality result. The old 
 
 The second Spec Kit feature (`002-advanced-retrieval-workbench`) now implements stable metadata-aware chunking, table serialization when structured HTML is available, staged source replacement, JSON BM25 snapshots with ID fingerprints, shared filters, dense/sparse/hybrid/reranked modes, deterministic comparison decomposition, parent-context expansion support, retrieval metrics, a retrieval-only runner, FastAPI endpoints, and the React/TypeScript workbench.
 
-Offline verification currently covers 46 Python unit tests and 3 browser-component tests; the React TypeScript check and production build pass. Ruff passes on the changed Module 1/API/evaluation paths; a repository-wide Ruff pass still reports unrelated baseline findings, so that checklist item remains open. The corpus validator and run commands are in the README and feature quickstart. The existing local Qdrant snapshot now has a matching JSON BM25 snapshot (`finsight_filings:00adcbd089e1fe49`): 10,594 dense and sparse IDs match exactly. Live dense, sparse, and hybrid smoke searches returned traceable evidence. A separate metadata-rich v2 re-ingest was started without changing the existing collection; it is partial (3,578 points) and is not active. It can resume with `QDRANT_COLLECTION=finsight_filings_module1_v2 PYTHONPATH=src python scripts/ingest_filings.py --all --no-replace`. The currently indexed corpus also lacks useful fiscal-year/section metadata (the audit above found all section values `unknown`), so metadata-filter utility requires re-ingestion.
+Offline verification currently covers 46 Python unit tests and 3 browser-component tests; the React TypeScript check and production build pass. Ruff passes on the maintained retrieval/API/evaluation paths; a repository-wide Ruff pass reports only unrelated legacy findings outside CI scope. The corpus validator and run commands are in the README and feature quickstart. The existing local Qdrant snapshot now has a matching JSON BM25 snapshot (`finsight_filings:00adcbd089e1fe49`): 10,594 dense and sparse IDs match exactly. Live dense, sparse, and hybrid smoke searches returned traceable evidence. A separate metadata-rich v2 re-ingest was started without changing the existing collection; it is partial (3,578 points) and is not active. It can resume with `QDRANT_COLLECTION=finsight_filings_module1_v2 PYTHONPATH=src python scripts/ingest_filings.py --all --no-replace`. The currently indexed corpus also lacks useful fiscal-year/section metadata (the audit above found all section values `unknown`), so metadata-filter utility requires re-ingestion.
 
 **Evaluation limitation:** the 13 legacy seed questions were copied into `data/evaluation/queries.jsonl` with expected-source hints retained as filters/diagnostics. They have zero evidence-ID qrels and are marked unreviewed; Recall@5/10, MRR, and NDCG therefore remain null. No retrieval-quality improvement is claimed. Cross-company decomposition and table support are implemented behavior paths but still need corpus-backed reviewed cases and live integration checks.
 
@@ -202,7 +202,7 @@ Rebuilt `data/processed/bm25_index.module1-v2.json` with snapshot ID `finsight_f
 
 Hardening and race checks now include cross-thread and cross-process same-source ingestion locks, single initialization of the API retrieval stack, atomic BM25 JSON replacement, embedding batches bounded by an 8,000-token budget, and tests that failed embedding stages write no partial Qdrant replacement. Oversized prose is split at tokenizer boundaries; long markdown tables split between rows and repeat their column headers. Comparison retrieval interleaves scoped result lists to retain evidence from every issuer/period scope.
 
-Verification results: 60 offline Python tests passed and 7 service-dependent tests were skipped in the default suite. All 7 live integration tests passed with Qdrant/Ollama and the cached reranker enabled, including dense, sparse, hybrid, reranked, concurrent search, cross-issuer FY2024 retrieval, and table evidence retrieval. The React tests (3), TypeScript checks, and production build pass. Changed Module 1 paths pass Ruff. A broader Ruff run still reports 3 legacy findings in unrelated `src/finsight/graph/build_graph.py`.
+Verification results: 60 offline Python tests passed and 7 service-dependent tests were skipped in the default suite. All 7 live integration tests passed with Qdrant/Ollama and the cached reranker enabled, including dense, sparse, hybrid, reranked, concurrent search, cross-issuer FY2024 retrieval, and table evidence retrieval. The React tests (3), TypeScript checks, and production build pass. Maintained retrieval paths pass Ruff. A broader Ruff run still reports 3 legacy findings in unrelated `src/finsight/graph/build_graph.py`.
 
 The four-mode report in `data/evaluation/reports/latest.json` ran all 13 seed queries in dense, sparse, hybrid, and reranked modes with zero query errors. Median/p95 latency in milliseconds was dense 116/225, sparse 29/52, hybrid 192/365, and reranked 18,520/36,619. Reranking uses bounded CPU inference for stability and is substantially slower than the other modes on this machine. All relevance metrics remain null because all 13 seed queries have `judgment_status=unreviewed` and zero evidence qrels; expected issuer/source hints are not promoted to judgments.
 

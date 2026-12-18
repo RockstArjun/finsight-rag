@@ -44,6 +44,7 @@ export type Health = {
   agent_run_store?: string | null
   auth_enabled?: boolean
   enterprise_store?: string
+  demo_accounts_seeded?: boolean
   observability_store?: string
 }
 

@@ -1,11 +1,13 @@
 """FastAPI entrypoint for the retrieval workbench."""
 
 import os
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from finsight.api.auth import bootstrap_enterprise_on_startup
 from finsight.api.openapi import (
     API_CONTACT,
     API_DESCRIPTION,
@@ -35,6 +37,14 @@ from finsight.observability.models import TelemetryStoreError
 from finsight.runtime.errors import RunStorageError
 
 load_startup_secrets()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    bootstrap_enterprise_on_startup()
+    yield
+
+
 app = FastAPI(
     title=API_TITLE,
     summary=API_SUMMARY,
@@ -46,6 +56,7 @@ app = FastAPI(
     openapi_tags=OPENAPI_TAGS,
     docs_url=None,
     redoc_url=None,
+    lifespan=lifespan,
 )
 origins = os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
 app.add_middleware(

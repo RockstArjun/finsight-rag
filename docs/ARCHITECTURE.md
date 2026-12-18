@@ -8,7 +8,7 @@
 Analyst UI / API client
         |
         v
-FastAPI application -- authentication / authorization (Module 4)
+FastAPI application -- authentication / authorization (Enterprise Security)
         |
         v
 Application use cases
@@ -45,7 +45,7 @@ Ingestion API/CLI ---> job queue (only when needed) ---> worker
 finsight-rag/
 ├── README.md
 ├── pyproject.toml
-├── uv.lock                         # adopt a lockfile workflow in Module 6
+├── requirements.lock               # reproducible lockfile workflow
 ├── .env.example
 ├── docker-compose.yml
 ├── docs/
@@ -54,7 +54,7 @@ finsight-rag/
 │   ├── ARCHITECTURE.md
 │   ├── EXECUTION_PLAN.md
 │   ├── adr/
-│   └── modules/                    # focused specs as each module starts
+│   └── guides/                     # focused specs & capability deep dives
 ├── configs/
 │   ├── app.yaml
 │   ├── models.yaml
@@ -83,7 +83,7 @@ finsight-rag/
     └── e2e/
 ```
 
-The target layout groups code by cohesive capability and separates transport, application workflows, domain rules, and external adapters. It is intentionally a target: do not move modules en masse before Module 1 clarifies contracts. Keep the current tree working while extracting boundaries incrementally.
+The target layout groups code by cohesive capability and separates transport, application workflows, domain rules, and external adapters. Keep the current tree working while extracting boundaries incrementally.
 
 ## Data and evidence model
 
@@ -106,9 +106,9 @@ Do not use a fiscal year string alone as the period identity. Preserve exact fil
 - Secrets belong in environment/secret stores, never source, prompts, logs, or serialized traces.
 - Raw prompts, source text, and outputs require a deliberate retention policy and redaction plan before hosted deployment.
 
-## Implemented provider boundary (Module 2)
+## Implemented provider boundary (Multi-Provider AI Gateway)
 
-The chat gateway is implemented in `src/finsight/llm/`. Current Ollama generation scripts call its LangChain-compatible wrapper; embeddings remain separate under `src/finsight/indexing/embeddings.py`. Provider SDKs are imported only when selected. OpenAI, Anthropic, and Gemini credentials are read from the configured environment variable and are never stored in YAML. Gateway logs record safe provider/model/attempt/timing metadata and omit prompt, completion, credential, and raw SDK error text. See the Module 2 guide for retry, streaming, pricing, and integration limitations.
+The chat gateway is implemented in `src/finsight/llm/`. Current Ollama generation scripts call its LangChain-compatible wrapper; embeddings remain separate under `src/finsight/indexing/embeddings.py`. Provider SDKs are imported only when selected. OpenAI, Anthropic, and Gemini credentials are read from the configured environment variable and are never stored in YAML. Gateway logs record safe provider/model/attempt/timing metadata and omit prompt, completion, credential, and raw SDK error text. See the [Multi-Provider AI Gateway guide](guides/MULTI_PROVIDER_GATEWAY.md) for retry, streaming, pricing, and integration limitations.
 
 ## Architecture quality attributes
 

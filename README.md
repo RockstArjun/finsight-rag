@@ -28,9 +28,9 @@
 
 ---
 
-**FinSight** is a staged, evidence-first financial research platform built by **[Arjun Chauhan](https://www.linkedin.com/in/rockstarjun/)** ([`@RockstArjun`](https://github.com/RockstArjun)) across **six complete engineering modules**—progressing from hybrid SEC filing retrieval and human-reviewed benchmarking to a multi-provider SSE AI gateway, deterministic controlled agent runtime, multi-tenant enterprise authentication/RBAC, OpenTelemetry AI observability, and hardened cloud infrastructure with Terraform + Floci.
+**FinSight** is a layered, evidence-first financial research platform built by **[Arjun Chauhan](https://www.linkedin.com/in/rockstarjun/)** ([`@RockstArjun`](https://github.com/RockstArjun)) across **six core engineering pillars**—progressing from hybrid SEC filing retrieval and human-reviewed benchmarking to a multi-provider SSE AI gateway, deterministic controlled agent runtime, multi-tenant enterprise authentication/RBAC, OpenTelemetry AI observability, and hardened cloud infrastructure with Terraform + Floci.
 
-> **Interactive Learning + Spec-Driven Blueprint:** Toggle **Learn Mode** in the Workbench (`http://localhost:5174`) to inspect indexed chunks, step through live retrieval pipelines, and compare strategies with vs without reranking side-by-side—or follow [Learning Path & Spec Kit Guide](docs/LEARNING_PATH.md) and [Spec 008](specs/008-educational-retrieval-lab/spec.md) to learn how the entire repository was engineered from scratch to production.
+> **Default Opening Page — Public Platform Handbook (`/`):** Opening `http://localhost:5174` lands directly on the no-login **Platform Handbook** first (with `/retrieval` for the Retrieval Lab, `/login` for tenant sign-in, and `/handbook` kept as a permanent alias). Inside it, study beginner-friendly chapters, inspect live Mermaid diagrams and the interactive Project Folder Map, and copy/try auto-seeded demo role accounts (`admin@acme.com`, `analyst@acme.com`, `viewer@acme.com`, `partner@northstar.com`)! Toggle **Learn Mode** inside the Workbench to inspect indexed chunks and compare retrieval strategies side-by-side—or follow [Learning Path & Spec Kit Guide](docs/LEARNING_PATH.md) and our living [Learning Notebook](docs/LEARNING_NOTEBOOK.md).
 
 > **Product Scope:** FinSight helps financial analysts search, compare, calculate, and audit facts from public SEC filings (`10-K` / `10-Q`) and tenant-isolated private documents with verifiable citations. It is an analyst research workbench and engineering reference—not an investment adviser or execution/trading system. See [Current State](docs/CURRENT_STATE.md) for current verification notes and boundaries.
 
@@ -250,7 +250,9 @@ npm run theme:sync
 
 | Service | URL | Notes |
 |---|---|---|
-| **FinSight Workbench (React UI)** | <http://localhost:5174> | Nginx + SSE-ready proxy (`5173` for native `vite dev`) |
+| **Platform Handbook (Default Landing)** | <http://localhost:5174/> | Beginner book UI (no login needed; `/handbook` alias) |
+| **Retrieval Lab Workbench** | <http://localhost:5174/retrieval> | Dedicated route for 4-mode search, Compare A vs B & Corpus Explorer (`5173` for native Vite) |
+| **Workspace Sign-In** | <http://localhost:5174/login> | Tenant JWT login (`admin@acme.com`, `analyst@acme.com`, `viewer@acme.com`, `partner@northstar.com`) |
 | **Swagger UI** | <http://localhost:8001/docs> | FinSight Obsidian OpenAPI 3.1 console (`BearerAuth` + `ApiKeyAuth`) |
 | **ReDoc API Reference** | <http://localhost:8001/redoc> | 3-column dark specification grouped by domain |
 | **Theme Workbook (Live)** | <http://localhost:8001/docs/theme> | Interactive palette, typography, badge & CSS token inspector |
@@ -269,7 +271,7 @@ npm run theme:sync
 | **Frontend (`web/`)** | Prettier, Vitest coverage, `tsc -b`, Oxlint, Vite build | **10 files / 28 tests passed** &middot; **85.36% lines**, **83.07% stmts**, `0` lint/TS errors |
 | **Security & Supply Chain** | `ruff check`, `pip-audit --no-deps`, Trivy FS & Docker images | **0** Ruff errors &middot; **0** Python CVEs &middot; **0** fixable `HIGH`/`CRITICAL` container CVEs |
 | **k6 Load Benchmarks** | `k6 v0.57.0` on Apple M2 (`16 GiB`) | `health`: **547.56 req/s** (`p95=25.15 ms`, `0%` err) &middot; `retrieval`: **15.96 req/s** (`p95=167.63 ms`, `0%` err) &middot; `agent_run`: **4/4** passed |
-| **Module 1 4-Mode Benchmark** | `13` reviewed queries, `219` passage qrels (`0` errors) | `dense` Recall@10 **0.7267** &middot; `reranked` MRR **0.7857** &middot; `hybrid` MRR **0.6768** |
+| **4-Mode Retrieval Benchmark** | `13` reviewed queries, `219` passage qrels (`0` errors) | `dense` Recall@10 **0.7267** &middot; `reranked` MRR **0.7857** &middot; `hybrid` MRR **0.6768** |
 
 ```bash
 # Run full backend & frontend verification locally
@@ -283,10 +285,10 @@ cd web && npm ci && npm run format:check && npm run test:coverage && npm run typ
 
 | Category | Document | Focus |
 |---|---|---|
-| **Overview & Status** | [Learning Path &amp; Spec Kit](docs/LEARNING_PATH.md) &middot; [Current State](docs/CURRENT_STATE.md) &middot; [Execution Plan](docs/EXECUTION_PLAN.md) &middot; [Architecture](docs/ARCHITECTURE.md) | From-scratch study order, vibe-coding workflow, and architecture |
-| **Module Deep Dives** | [Module 1: Retrieval](docs/modules/MODULE_1_ADVANCED_RETRIEVAL.md) &middot; [Module 2: AI Gateway](docs/modules/MODULE_2_MULTI_PROVIDER_GATEWAY.md) &middot; [Module 3: Agents](docs/modules/MODULE_3_CONTROLLED_AGENT_RUNTIME.md) &middot; [Module 4: Enterprise](docs/modules/MODULE_4_ENTERPRISE_BACKEND.md) &middot; [Module 5: Observability](docs/modules/MODULE_5_AI_OBSERVABILITY.md) &middot; [Module 6: Prod Infra](docs/modules/MODULE_6_PRODUCTION_INFRASTRUCTURE.md) | Implementation walkthroughs, tradeoffs, and verification per stage |
-| **Spec Kit Specifications** | [004 Agents](specs/004-controlled-agent-runtime/spec.md) &middot; [005 Enterprise](specs/005-enterprise-backend/spec.md) &middot; [006 Observability](specs/006-ai-observability/spec.md) &middot; [007 Prod Infra](specs/007-production-infrastructure/spec.md) &middot; [008 Learning Lab](specs/008-educational-retrieval-lab/spec.md) | Formal feature specs, contracts, data models, and quickstarts |
-| **Design, Ops & ADRs** | [Theme Workbook](docs/THEME_WORKBOOK.md) &middot; [Load Test Report](docs/benchmarks/LOAD_TEST_REPORT.md) &middot; [CI & PR Rules](docs/CI_AND_PULL_REQUESTS.md) &middot; [ADRs](docs/adr/README.md) | Design system, k6 benchmarks, branch policies, and architecture decisions |
+| **Overview & Learning** | [Learning Path &amp; Spec Kit](docs/LEARNING_PATH.md) &middot; [Learning Notebook](docs/LEARNING_NOTEBOOK.md) &middot; [Current State](docs/CURRENT_STATE.md) &middot; [Architecture Roadmap](docs/EXECUTION_PLAN.md) &middot; [Architecture](docs/ARCHITECTURE.md) | From-scratch study order, beginner lessons, vibe-coding workflow, and architecture |
+| **Capability Deep Dives** | [Advanced Retrieval](docs/guides/ADVANCED_RETRIEVAL.md) &middot; [AI Gateway](docs/guides/MULTI_PROVIDER_GATEWAY.md) &middot; [Controlled Agents](docs/guides/CONTROLLED_AGENT_RUNTIME.md) &middot; [Enterprise Security](docs/guides/ENTERPRISE_BACKEND.md) &middot; [AI Observability](docs/guides/AI_OBSERVABILITY.md) &middot; [Prod Infrastructure](docs/guides/PRODUCTION_INFRASTRUCTURE.md) | Implementation walkthroughs, tradeoffs, and verification per pillar |
+| **Spec Kit Specifications** | [004 Agents](specs/004-controlled-agent-runtime/spec.md) &middot; [005 Enterprise](specs/005-enterprise-backend/spec.md) &middot; [006 Observability](specs/006-ai-observability/spec.md) &middot; [007 Prod Infra](specs/007-production-infrastructure/spec.md) &middot; [008 Retrieval Lab](specs/008-educational-retrieval-lab/spec.md) &middot; [009 Platform Handbook](specs/009-public-platform-handbook/spec.md) | Formal feature specs, contracts, data models, and quickstarts |
+| **Governance, Ops & ADRs** | [Agent Rules](AGENTS.md) &middot; [Contributing](CONTRIBUTING.md) &middot; [Theme Workbook](docs/THEME_WORKBOOK.md) &middot; [Load Test Report](docs/benchmarks/LOAD_TEST_REPORT.md) &middot; [CI &amp; PR Rules](docs/CI_AND_PULL_REQUESTS.md) &middot; [ADRs](docs/adr/README.md) | Coding rules, design system, k6 benchmarks, branch policies, and ADRs |
 | **Production Runbooks** | [Deploy](docs/runbooks/deploy.md) &middot; [Rollback](docs/runbooks/rollback.md) &middot; [Backup & Restore](docs/runbooks/backup-restore.md) &middot; [Secret Rotation](docs/runbooks/secret-rotation.md) | Operational procedures for Compose, migrations, and S3 recovery |
 
 ---

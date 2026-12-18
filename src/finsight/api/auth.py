@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 from collections.abc import Callable
 from threading import Lock
@@ -9,6 +10,12 @@ from typing import Any
 
 from fastapi import Depends, Header
 
+from finsight.enterprise.bootstrap import (
+    auto_seed_enabled,
+    ensure_starter_accounts_for_dsn,
+    is_dsn_seeded,
+    reset_bootstrap_cache,
+)
 from finsight.enterprise.models import (
     AuthenticationError,
     EnterpriseStoreError,
@@ -18,6 +25,7 @@ from finsight.enterprise.postgres_store import PostgresEnterpriseRepository
 from finsight.enterprise.repository import InMemoryEnterpriseRepository
 from finsight.enterprise.service import EnterpriseService
 
+_logger = logging.getLogger(__name__)
 _lock = Lock()
 _enterprise_service: EnterpriseService | None = None
 _enterprise_cache_key: tuple[str, str, int] | None = None
@@ -73,6 +81,14 @@ def get_enterprise_service() -> EnterpriseService:
             return _enterprise_service
         if dsn:
             repo = PostgresEnterpriseRepository(dsn)
+            if auto_seed_enabled():
+                try:
+                    ensure_starter_accounts_for_dsn(dsn, repo)
+                except (EnterpriseStoreError, OSError, RuntimeError) as exc:
+                    _logger.warning(
+                        "Starter account auto-seeding deferred during service init (%s).",
+                        type(exc).__name__,
+                    )
         else:
             if auth_enabled():
                 raise EnterpriseStoreError(
@@ -98,11 +114,36 @@ def enterprise_store_status() -> str:
         return f"unavailable: {exc}"
 
 
+def bootstrap_enterprise_on_startup() -> bool:
+    """Idempotently seed starter PostgreSQL tenants on startup without failing boot."""
+    if not auto_seed_enabled():
+        return False
+    dsn = _enterprise_database_url()
+    if not dsn:
+        return False
+    try:
+        repo = PostgresEnterpriseRepository(dsn)
+        return ensure_starter_accounts_for_dsn(dsn, repo)
+    except (EnterpriseStoreError, OSError, RuntimeError) as exc:
+        _logger.warning(
+            "Startup starter-account auto-seed skipped cleanly (%s).",
+            type(exc).__name__,
+        )
+        return False
+
+
+def demo_accounts_seeded_status() -> bool:
+    """Return True when Postgres starter accounts were seeded in this runtime."""
+    dsn = _enterprise_database_url()
+    return bool(dsn and auto_seed_enabled() and is_dsn_seeded(dsn))
+
+
 def reset_enterprise_service() -> None:
     global _enterprise_service, _enterprise_cache_key
     with _lock:
         _enterprise_service = None
         _enterprise_cache_key = None
+    reset_bootstrap_cache()
 
 
 def _extract_bearer_token(authorization: str | None) -> str | None:

@@ -27,16 +27,17 @@ Constitution (.specify/memory/constitution.md)  <- Unbreakable rules (citations,
 
 Inspect any folder under `specs/` to trace how every single module evolved from plain English to production:
 
-| Spec Folder | Module / Milestone | What to Study Inside |
+| Spec Folder | Capability Pillar | What to Study Inside |
 |---|---|---|
 | `specs/001-deterministic-filing-chunks/` | Corpus Foundation | Deterministic chunk IDs, prose vs table splitters, ticker/year metadata |
-| `specs/002-advanced-retrieval-workbench/` | Module 1 Workbench | Hybrid RRF fusion, reranking, evaluation dataset, React lab UI |
-| `specs/003-multi-provider-ai-gateway/` | Module 2 AI Gateway | Adapter pattern across Ollama/OpenAI/Anthropic/Gemini + SSE framing |
-| `specs/004-controlled-agent-runtime/` | Module 3 Agents | State machines, tool allowlists, `Idempotency-Key`, Postgres run persistence |
-| `specs/005-enterprise-backend/` | Module 4 Enterprise | JWT + SHA-256 API keys, 3-role RBAC matrix, tenant isolation, quotas |
-| `specs/006-ai-observability/` | Module 5 Observability | `X-Correlation-ID`, OTLP spans, PII redaction, citation validation |
-| `specs/007-production-infrastructure/` | Module 6 Prod Infra | `uv` lockfiles, SQL migrations, Redis/RQ workers, rate limiting, Terraform + Floci |
-| `specs/008-educational-retrieval-lab/` | Interactive Learning UI | Educational license, learning guide, Corpus Explorer, A/B Compare & Pipeline Diagram |
+| `specs/002-advanced-retrieval-workbench/` | Retrieval Workbench | Hybrid RRF fusion, reranking, evaluation dataset, React lab UI |
+| `specs/003-multi-provider-ai-gateway/` | Multi-Provider AI Gateway | Adapter pattern across Ollama/OpenAI/Anthropic/Gemini + SSE framing |
+| `specs/004-controlled-agent-runtime/` | Controlled Agent Runtime | State machines, tool allowlists, `Idempotency-Key`, Postgres run persistence |
+| `specs/005-enterprise-backend/` | Enterprise Security & RBAC | JWT + SHA-256 API keys, 3-role RBAC matrix, tenant isolation, quotas |
+| `specs/006-ai-observability/` | AI Observability | `X-Correlation-ID`, OTLP spans, PII redaction, citation validation |
+| `specs/007-production-infrastructure/` | Production Infrastructure | `uv` lockfiles, SQL migrations, Redis/RQ workers, rate limiting, Terraform + Floci |
+| `specs/008-educational-retrieval-lab/` | Interactive Retrieval Lab | Educational license, learning guide, Corpus Explorer, A/B Compare & Pipeline Diagram |
+| `specs/009-public-platform-handbook/` | Public Platform Handbook | No-login Handbook UI, Mermaid diagrams, starter Postgres seeding, `AGENTS.md` |
 
 ---
 
@@ -49,22 +50,22 @@ If you just forked this repo, walk the codebase in **6 layered passes**—matchi
 - [`configs/theme.json`](../configs/theme.json) & [`configs/pricing.yaml`](../configs/pricing.yaml) — Shared design palette and model token pricing specs.
 - [`src/finsight/api/schemas.py`](../src/finsight/api/schemas.py) — Every Pydantic v2 request/response contract and field validation rule.
 
-### Layer 2 — Data Ingestion, Chunking & Dual Indexing (Module 1)
+### Layer 2 — Data Ingestion, Chunking & Dual Indexing
 - [`src/finsight/ingestion/`](../src/finsight/ingestion) — SEC filing loaders, `ProseChunker`, `TableChunker` (`tiktoken`-bounded).
 - [`src/finsight/indexing/`](../src/finsight/indexing) — Qdrant dense vector store (`bge-m3`), versioned safe JSON `BM25Index`, and corpus alignment check.
 - [`src/finsight/retrieval/`](../src/finsight/retrieval) — Metadata filters, entity extraction, RRF `hybrid_retriever.py`, and cross-encoder `reranker.py`.
 - [`src/finsight/evaluation/`](../src/finsight/evaluation) — Recall@K / MRR / NDCG metrics and human qrel review persistence.
 
-### Layer 3 — LLM Gateway & Controlled Agents (Modules 2–3)
+### Layer 3 — LLM Gateway & Controlled Agents
 - [`src/finsight/llm/`](../src/finsight/llm) — Provider adapters (`ollama`, `openai`, `anthropic`, `gemini`), retry/fallback gateway, SSE streaming, pricing.
 - [`src/finsight/tools/`](../src/finsight/tools) — Deterministic financial math (`calculate_growth_rate`, `calculate_margin`) so LLMs never hallucinate arithmetic.
 - [`src/finsight/runtime/`](../src/finsight/runtime) — Bounded agent loop (`engine.py`) and durable Postgres run repository (`postgres_store.py`).
 
-### Layer 4 — Multi-Tenant Security & AI Observability (Modules 4–5)
+### Layer 4 — Multi-Tenant Security & AI Observability
 - [`src/finsight/enterprise/`](../src/finsight/enterprise) — Passwords, JWTs, API keys, 16-permission RBAC matrix, org quotas, private document chunking, audit log.
 - [`src/finsight/observability/`](../src/finsight/observability) — Trace/span context, regex PII redaction, citation validation, alert threshold evaluation.
 
-### Layer 5 — Production Scale & Cloud IaC (Module 6)
+### Layer 5 — Production Scale & Cloud IaC
 - [`src/finsight/migrations/`](../src/finsight/migrations) — Forward-only checksummed SQL migrations (`0001_baseline.sql`).
 - [`src/finsight/jobs/`](../src/finsight/jobs) — Redis + RQ background worker queue (`inline` fallback when offline).
 - [`src/finsight/api/rate_limit.py`](../src/finsight/api/rate_limit.py) — Shared fixed-window per-principal / anonymous IP limiter (`429` + headers).

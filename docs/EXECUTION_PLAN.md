@@ -1,6 +1,6 @@
-# FinSight 2.0 — Execution Plan
+# FinSight 2.0 — Architecture Roadmap
 
-This is the working plan for six sequential learning modules. Each module begins with a focused spec and ends with reviewable evidence. Modules 1–6 have been implemented and verified across local benchmarks, security tests, and reproducible Docker/Floci profiles. See [CURRENT_STATE.md](CURRENT_STATE.md) and each module guide for implementation details and verification evidence.
+This roadmap organizes the platform into six foundational engineering capabilities. Each capability begins with a focused spec and ends with reviewable evidence. All six pillars have been implemented and verified across local benchmarks, security tests, and reproducible Docker/Floci profiles. See [CURRENT_STATE.md](CURRENT_STATE.md) and each capability guide under [docs/guides/](guides/) for implementation details and verification evidence.
 
 ## Delivery rules
 
@@ -13,7 +13,7 @@ This is the working plan for six sequential learning modules. Each module begins
 
 Do not introduce a technology because it appears in the target architecture. Choose it when a requirement and evidence justify it. Keep a modular monolith initially; run a separate worker only when asynchronous ingestion or job isolation needs it. Kubernetes and autoscaling are optional learning experiments, not release gates.
 
-## Module 1 — Advanced Retrieval Engine
+## Advanced Retrieval Engine
 
 **Learning:** recall, precision, ranking, chunking, metadata filtering, and evaluation.
 **Problem:** current search components exist, but ingestion metadata and evaluation do not yet provide a reliable quality baseline.
@@ -48,9 +48,9 @@ Do not introduce a technology because it appears in the target architecture. Cho
 7. Add reranking experiment and latency capture.
 8. Evaluate table extraction and numeric fact strategy.
 9. Implement only the best-supported query decomposition/parent-child experiment.
-10. Publish benchmark report and Module 1 ADRs.
+10. Publish benchmark report and Retrieval ADRs.
 
-## Module 2 — Multi-Provider AI Gateway
+## Multi-Provider AI Gateway
 
 **Learning:** provider abstraction, routing, streaming, retries, and billing semantics.
 **Problem:** model calls should be replaceable and observable without scattering provider-specific code.
@@ -71,7 +71,7 @@ Do not introduce a technology because it appears in the target architecture. Cho
 - Streaming and cancellation behavior is demonstrated.
 - Provider cost/usage fields distinguish reported usage from estimates and unavailable values.
 
-## Module 3 — Controlled Agent Runtime
+## Controlled Agent Runtime
 
 **Learning:** workflow state, transitions, permissions, and failure recovery.
 **Problem:** research and comparison tasks need explicit, bounded execution rather than opaque free-form agent loops.
@@ -90,7 +90,7 @@ Do not introduce a technology because it appears in the target architecture. Cho
 - Tests prove unauthorized tools cannot be called by manipulating model output.
 - Workflow terminates within configured bounds and surfaces partial/failure outcomes clearly.
 
-## Module 4 — Enterprise Backend
+## Enterprise Backend & Security
 
 **Learning:** authentication, authorization, tenant isolation, quotas, and auditability.
 **Problem:** a multi-user service must isolate each organization's content and activity.
@@ -110,7 +110,7 @@ Do not introduce a technology because it appears in the target architecture. Cho
 - Audit log captures key administrative and research events without secrets.
 - Quota and transaction behavior is tested at boundaries.
 
-## Module 5 — AI Observability
+## AI Observability & Tracing
 
 **Learning:** traces, metrics, latency, usage, and quality monitoring.
 **Problem:** failures and quality regressions must be attributable to stages and versions.
@@ -128,7 +128,7 @@ Do not introduce a technology because it appears in the target architecture. Cho
 - Failed requests and fallback attempts are visible with correlation IDs.
 - Dashboard values reconcile with a small known test run; data-retention/redaction behavior is documented.
 
-## Module 6 — Production Infrastructure
+## Production Infrastructure & Cloud IaC
 
 **Learning:** packaging, background jobs, CI/CD, deployment, and load behavior.
 **Problem:** a credible service needs repeatable setup, safe operations, and known capacity limits.
@@ -151,7 +151,7 @@ Do not introduce a technology because it appears in the target architecture. Cho
 
 ## Sequence and gates
 
-| Order | Module | Gate to proceed |
+| Order | Capability Pillar | Gate to proceed |
 |---:|---|---|
 | 1 | Advanced Retrieval Engine | Reproducible benchmark, source metadata, and error analysis |
 | 2 | Multi-Provider AI Gateway | Provider contract, bounded recovery semantics, and streaming evidence |

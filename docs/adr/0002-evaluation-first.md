@@ -9,7 +9,7 @@ Retrieval, chunking, BM25, hybrid fusion, and reranking components exist, but th
 
 ## Decision
 
-Module 1 first stabilizes metadata and corpus identity, expands the judged dataset, and compares vector, lexical, hybrid, and reranked retrieval using fixed metrics and error analysis.
+The retrieval layer first stabilizes metadata and corpus identity, expands the judged dataset, and compares vector, lexical, hybrid, and reranked retrieval using fixed metrics and error analysis.
 
 ## Consequences
 

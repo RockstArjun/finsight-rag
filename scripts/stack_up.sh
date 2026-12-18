@@ -228,18 +228,19 @@ bootstrap_floci_auth_if_enabled() {
   viewer_email="$(resolve_config_var BOOTSTRAP_VIEWER_EMAIL viewer@acme.com)"
   viewer_pass="$(resolve_config_var BOOTSTRAP_VIEWER_PASSWORD ViewerPass123!)"
 
-  log "AUTH_ENABLED=true: ensuring enterprise tenant '${org_slug}' exists in Floci RDS..."
-  if ! PYTHONPATH="${REPO_ROOT}/src" "${py_bin}" "${REPO_ROOT}/scripts/bootstrap_enterprise.py" \
+  log "AUTH_ENABLED=true: ensuring starter enterprise tenants ('${org_slug}' & 'northstar') exist in Floci RDS..."
+  if ! BOOTSTRAP_ORG_SLUG="${org_slug}" \
+    BOOTSTRAP_ORG_NAME="${org_name}" \
+    BOOTSTRAP_ADMIN_EMAIL="${admin_email}" \
+    BOOTSTRAP_ADMIN_PASSWORD="${admin_pass}" \
+    BOOTSTRAP_ANALYST_EMAIL="${analyst_email}" \
+    BOOTSTRAP_ANALYST_PASSWORD="${analyst_pass}" \
+    BOOTSTRAP_VIEWER_EMAIL="${viewer_email}" \
+    BOOTSTRAP_VIEWER_PASSWORD="${viewer_pass}" \
+    PYTHONPATH="${REPO_ROOT}/src" "${py_bin}" "${REPO_ROOT}/scripts/bootstrap_enterprise.py" \
     --dsn "postgresql://postgres:postgres@127.0.0.1:7001/finsight" \
-    --org-slug "${org_slug}" \
-    --org-name "${org_name}" \
-    --admin-email "${admin_email}" \
-    --admin-password "${admin_pass}" \
-    --analyst-email "${analyst_email}" \
-    --analyst-password "${analyst_pass}" \
-    --viewer-email "${viewer_email}" \
-    --viewer-password "${viewer_pass}"; then
-    warn "Enterprise bootstrap returned an error (continuing startup)."
+    --starter-defaults; then
+    warn "Enterprise starter-defaults bootstrap returned an error (continuing startup)."
   fi
 }
 
@@ -341,7 +342,9 @@ else
 fi
 
 printf '\n=== FinSight Live Endpoints (%s mode) ===\n' "${ACTIVE_PROFILE}"
-printf '  FinSight UI      : http://localhost:5174\n'
+printf '  Platform Book    : http://localhost:5174/ (Default, no login required; /handbook alias)\n'
+printf '  Retrieval Lab    : http://localhost:5174/retrieval\n'
+printf '  Workspace Login  : http://localhost:5174/login\n'
 printf '  Swagger UI       : http://localhost:8001/docs\n'
 printf '  ReDoc            : http://localhost:8001/redoc\n'
 printf '  Theme Workbook   : http://localhost:8001/docs/theme\n'

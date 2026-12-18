@@ -218,6 +218,7 @@ class HealthResponse(BaseModel):
                 "agent_run_store": "postgres",
                 "auth_enabled": True,
                 "enterprise_store": "postgres",
+                "demo_accounts_seeded": True,
                 "observability_store": "postgres",
                 "job_backend": "redis",
                 "rate_limit_backend": "redis",
@@ -234,6 +235,7 @@ class HealthResponse(BaseModel):
     agent_run_store: str | None = None
     auth_enabled: bool = False
     enterprise_store: str = "disabled"
+    demo_accounts_seeded: bool = False
     observability_store: str = "memory"
     job_backend: str = "inline"
     rate_limit_backend: str = "off"

@@ -1,9 +1,9 @@
-# Module 3 — Controlled Agent Runtime
+# Controlled Agent Runtime Guide
 
-**Status:** Implemented and locally verified on `codex/module-3-controlled-agent-runtime`.  
+**Status:** Implemented and merged on `main`.  
 **Spec Kit:** [feature spec](../../specs/004-controlled-agent-runtime/spec.md) · [plan](../../specs/004-controlled-agent-runtime/plan.md) · [data model](../../specs/004-controlled-agent-runtime/data-model.md) · [research](../../specs/004-controlled-agent-runtime/research.md) · [quickstart](../../specs/004-controlled-agent-runtime/quickstart.md) · [tasks](../../specs/004-controlled-agent-runtime/tasks.md)
 
-## What this module builds
+## What this capability builds
 
 The Agent Runtime tab runs two bounded workflows: financial research and comparison of filing evidence across explicitly supplied tickers. Each run exposes its status trace, supporting evidence, deterministic calculations, and final answer.
 
@@ -13,7 +13,7 @@ The Agent Runtime tab runs two bounded workflows: financial research and compari
 2. The run store assigns an ID and honors an `Idempotency-Key`; replaying the same key and request returns the existing run, while reusing a key for different input is rejected.
 3. The runtime retrieves evidence through a server-owned allowlist. Comparison runs retrieve each company scope separately and preserve each scope on the evidence.
 4. Explicit growth and margin calculations run as deterministic Python tools. The model does not execute expressions or choose arbitrary tools.
-5. If evidence exists, the configured Module 2 provider synthesizes a response from retrieved evidence and calculation results. The response includes a deterministic source list. If evidence is empty, the run abstains without calling a model.
+5. If evidence exists, the configured AI Gateway provider synthesizes a response from retrieved evidence and calculation results. The response includes a deterministic source list. If evidence is empty, the run abstains without calling a model.
 6. The UI polls the run endpoint, displays the trace and result, and permits cancellation while work is queued, retrieving, or synthesizing.
 7. When `AGENT_RUN_DATABASE_URL` (or `DOCKER_AGENT_RUN_DATABASE_URL` in Compose) is set, `AgentRunStore` writes every run state change through `PostgresRunRepository` to the `agent_runs` PostgreSQL table (`src/finsight/runtime/postgres_store.py`). On startup, any non-terminal runs left behind by a crashed API process are marked `failed` (`INTERRUPTED_ERROR`), and completed/terminal runs are released from process memory while remaining readable from PostgreSQL.
 
