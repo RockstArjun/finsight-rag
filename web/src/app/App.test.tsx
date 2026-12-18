@@ -90,6 +90,14 @@ describe('workbench shell', () => {
     })
     render(<App />)
     expect(await screen.findByText('Acme Capital')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /learn mode/i }))
+    expect(screen.getByRole('button', { name: /learn mode: off/i })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /sound: on/i }))
+    expect(screen.getByRole('button', { name: /sound: off/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'LinkedIn' })).toHaveAttribute(
+      'href',
+      'https://www.linkedin.com/in/rockstarjun/',
+    )
     fireEvent.click(screen.getByRole('button', { name: /sign out/i }))
     expect(await screen.findByText(/Sign in to your/i)).toBeInTheDocument()
   })

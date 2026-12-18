@@ -1,3 +1,4 @@
+import { motion } from 'framer-motion'
 import type { Evidence } from '../../../shared/api/types'
 
 export function EvidenceList({ evidence }: { evidence: Evidence[] }) {
@@ -12,7 +13,13 @@ export function EvidenceList({ evidence }: { evidence: Evidence[] }) {
       {evidence.map((item, index) => {
         const metadata = item.metadata
         return (
-          <article className="evidence-card" key={item.chunk_id}>
+          <motion.article
+            className="evidence-card"
+            key={item.chunk_id}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.16, delay: Math.min(index * 0.03, 0.22) }}
+          >
             <div className="rank">{String(index + 1).padStart(2, '0')}</div>
             <div className="evidence-body">
               <div className="evidence-meta">
@@ -48,7 +55,7 @@ export function EvidenceList({ evidence }: { evidence: Evidence[] }) {
               {item.dense_rank && <span>DENSE #{item.dense_rank}</span>}
               {item.sparse_rank && <span>BM25 #{item.sparse_rank}</span>}
             </div>
-          </article>
+          </motion.article>
         )
       })}
     </div>

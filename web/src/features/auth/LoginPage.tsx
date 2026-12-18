@@ -1,18 +1,22 @@
+import { motion } from 'framer-motion'
 import { useState, type FormEvent } from 'react'
 import { login } from '../../shared/api/client'
 import { setAuthToken, setStoredPrincipal } from '../../shared/api/authStorage'
 import type { Principal } from '../../shared/api/types'
+import { useSound } from '../../shared/sound/useSound'
 
 export function LoginPage({ onSuccess }: { onSuccess: (principal: Principal) => void }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const { playSuccess, playError } = useSound()
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!email.trim() || !password) {
       setError('Enter your email address and password.')
+      playError()
       return
     }
     setSubmitting(true)
@@ -21,9 +25,11 @@ export function LoginPage({ onSuccess }: { onSuccess: (principal: Principal) => 
       const response = await login(email.trim(), password)
       setAuthToken(response.access_token)
       setStoredPrincipal(response.principal)
+      playSuccess()
       onSuccess(response.principal)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in.')
+      playError()
     } finally {
       setSubmitting(false)
     }
@@ -31,14 +37,19 @@ export function LoginPage({ onSuccess }: { onSuccess: (principal: Principal) => 
 
   return (
     <div className="auth-viewport">
-      <div className="auth-card">
+      <motion.div
+        className="auth-card"
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.22 }}
+      >
         <div className="auth-brand">
           <span className="brand-mark">F</span>
           <span>
             finsight<span className="brand-muted"> / enterprise</span>
           </span>
         </div>
-        <p className="eyebrow">MODULE 04 · WORKSPACE AUTHENTICATION</p>
+        <p className="eyebrow">ENTERPRISE WORKSPACE · AUTHENTICATION</p>
         <h1 className="auth-title">
           Sign in to your <em>research tenant.</em>
         </h1>
@@ -77,7 +88,7 @@ export function LoginPage({ onSuccess }: { onSuccess: (principal: Principal) => 
             {submitting ? 'Signing in…' : 'Sign in to workspace'}
           </button>
         </form>
-      </div>
+      </motion.div>
     </div>
   )
 }

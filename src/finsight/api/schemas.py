@@ -149,6 +149,62 @@ class SearchResponse(BaseModel):
     correlation_id: str | None = None
 
 
+class CorpusFacetCount(BaseModel):
+    """Aggregated facet label and chunk count visible to the active caller."""
+
+    value: str = Field(description="Distinct facet value (e.g. AAPL, 10-K, prose, table).")
+    count: int = Field(ge=0, description="Number of visible chunks matching this value.")
+
+
+class CorpusChunkSample(BaseModel):
+    """Preview of an indexed prose or table chunk inside the active snapshot."""
+
+    chunk_id: str = Field(description="Deterministic chunk identifier aligned across Qdrant and BM25.")
+    text_preview: str = Field(description="Truncated plain-text preview (up to 420 characters).")
+    token_estimate: int = Field(ge=0, description="Approximate whitespace word/token count.")
+    chunk_type: Literal["prose", "table"] = Field(
+        description="Whether this chunk represents narrative prose or a structured financial table."
+    )
+    metadata: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Filing provenance metadata (ticker, doc_type, fiscal_year, section, source_file).",
+    )
+
+
+class CorpusOverviewResponse(BaseModel):
+    """Tenant-safe overview of indexed documents, facets, and sample chunks."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "status": "ok",
+                "snapshot_id": "finsight_filings_module1_v2:d207f41b63af1996",
+                "total_chunks": 11712,
+                "tickers": [{"value": "AAPL", "count": 2140}, {"value": "MSFT", "count": 1980}],
+                "doc_types": [{"value": "10-K", "count": 8420}, {"value": "10-Q", "count": 3292}],
+                "chunk_types": [{"value": "prose", "count": 9850}, {"value": "table", "count": 1862}],
+                "sample_chunks": [
+                    {
+                        "chunk_id": "aapl-10k-2024-c0182",
+                        "text_preview": "Products and Services gross margin increased in 2024 driven by Services mix...",
+                        "token_estimate": 168,
+                        "chunk_type": "prose",
+                        "metadata": {"ticker": "AAPL", "doc_type": "10-K", "fiscal_year": 2024},
+                    }
+                ],
+            }
+        }
+    )
+
+    status: Literal["ok", "empty", "unavailable"]
+    snapshot_id: str | None = None
+    total_chunks: int = Field(default=0, ge=0)
+    tickers: list[CorpusFacetCount] = Field(default_factory=list)
+    doc_types: list[CorpusFacetCount] = Field(default_factory=list)
+    chunk_types: list[CorpusFacetCount] = Field(default_factory=list)
+    sample_chunks: list[CorpusChunkSample] = Field(default_factory=list)
+
+
 class HealthResponse(BaseModel):
     model_config = ConfigDict(
         json_schema_extra={

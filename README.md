@@ -4,7 +4,7 @@
 
 <p align="center">
   <img src="web/public/favicon.svg" alt="FinSight Icon" width="22" valign="middle" />&nbsp;&nbsp;
-  <a href="#complete-feature--learning-catalog"><img src="https://img.shields.io/badge/Modules-6%20%2F%206%20Complete-c3ed79?style=flat-square&labelColor=161917" alt="Modules 6/6 Complete" /></a>
+  <a href="#complete-feature--learning-catalog"><img src="https://img.shields.io/badge/Platform-Full--Stack%20Ready-c3ed79?style=flat-square&labelColor=161917" alt="Full-Stack Ready" /></a>
   <a href="#verified-quality--performance-scorecard"><img src="https://img.shields.io/badge/Backend%20Coverage-85.81%25-34d399?style=flat-square&labelColor=161917" alt="Backend Coverage 85.81%" /></a>
   <a href="#verified-quality--performance-scorecard"><img src="https://img.shields.io/badge/Frontend%20Coverage-85.36%25-34d399?style=flat-square&labelColor=161917" alt="Frontend Coverage 85.36%" /></a>
   <a href="#verified-quality--performance-scorecard"><img src="https://img.shields.io/badge/pip--audit%20%26%20Trivy-0%20CVEs-34d399?style=flat-square&labelColor=161917" alt="0 CVEs" /></a>
@@ -12,20 +12,25 @@
   <a href="docs/THEME_WORKBOOK.md"><img src="https://img.shields.io/badge/Design%20System-FinSight%20Obsidian-fbbf24?style=flat-square&labelColor=161917" alt="FinSight Obsidian Design System" /></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-60a5fa?style=flat-square&labelColor=161917" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/React-19%20%2B%20TypeScript-60a5fa?style=flat-square&labelColor=161917" alt="React 19 + TypeScript" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Educational%20Non--Commercial-fbbf24?style=flat-square&labelColor=161917" alt="Educational Non-Commercial License" /></a>
+  <a href="https://github.com/RockstArjun"><img src="https://img.shields.io/badge/GitHub-%40RockstArjun-eceee9?style=flat-square&labelColor=161917&logo=github" alt="GitHub RockstArjun" /></a>
+  <a href="https://www.linkedin.com/in/rockstarjun/"><img src="https://img.shields.io/badge/LinkedIn-Arjun%20Chauhan-60a5fa?style=flat-square&labelColor=161917&logo=linkedin" alt="LinkedIn Arjun Chauhan" /></a>
 </p>
 
 <p align="center">
   <a href="#system-architecture">Architecture</a> &middot;
   <a href="#complete-feature--learning-catalog">Complete Feature Catalog</a> &middot;
+  <a href="docs/LEARNING_PATH.md">Learning Path &amp; Spec Kit</a> &middot;
   <a href="#finsight-obsidian-design-system">Design System</a> &middot;
   <a href="#quickstart--live-entry-points">Quickstart</a> &middot;
-  <a href="#verified-quality--performance-scorecard">Benchmarks &amp; Tests</a> &middot;
-  <a href="#documentation--learning-map">Docs &amp; Learning Map</a>
+  <a href="#author-recognition--educational-license">Author &amp; License</a>
 </p>
 
 ---
 
-**FinSight** is a staged, evidence-first financial research platform built across **six complete engineering modules**—progressing from hybrid SEC filing retrieval and human-reviewed benchmarking to a multi-provider SSE AI gateway, deterministic controlled agent runtime, multi-tenant enterprise authentication/RBAC, OpenTelemetry AI observability, and hardened cloud infrastructure with Terraform + Floci.
+**FinSight** is a staged, evidence-first financial research platform built by **[Arjun Chauhan](https://www.linkedin.com/in/rockstarjun/)** ([`@RockstArjun`](https://github.com/RockstArjun)) across **six complete engineering modules**—progressing from hybrid SEC filing retrieval and human-reviewed benchmarking to a multi-provider SSE AI gateway, deterministic controlled agent runtime, multi-tenant enterprise authentication/RBAC, OpenTelemetry AI observability, and hardened cloud infrastructure with Terraform + Floci.
+
+> **Interactive Learning + Spec-Driven Blueprint:** Toggle **Learn Mode** in the Workbench (`http://localhost:5174`) to inspect indexed chunks, step through live retrieval pipelines, and compare strategies with vs without reranking side-by-side—or follow [Learning Path & Spec Kit Guide](docs/LEARNING_PATH.md) and [Spec 008](specs/008-educational-retrieval-lab/spec.md) to learn how the entire repository was engineered from scratch to production.
 
 > **Product Scope:** FinSight helps financial analysts search, compare, calculate, and audit facts from public SEC filings (`10-K` / `10-Q`) and tenant-isolated private documents with verifiable citations. It is an analyst research workbench and engineering reference—not an investment adviser or execution/trading system. See [Current State](docs/CURRENT_STATE.md) for current verification notes and boundaries.
 
@@ -66,7 +71,7 @@ flowchart LR
 
 Every component below is implemented in code with typed contracts, automated tests, and dedicated module docs—organized by engineering discipline so learners and reviewers can trace how each capability works end-to-end.
 
-### 1. Retrieval, Ingestion & Evaluation Engine (Module 1)
+### 1. Retrieval, Ingestion & Evaluation Engine
 
 | Capability | What Was Built & What You Can Study | Key Files |
 |---|---|---|
@@ -80,7 +85,7 @@ Every component below is implemented in code with typed contracts, automated tes
 
 ---
 
-### 2. Multi-Provider AI Gateway (Module 2)
+### 2. Multi-Provider AI Gateway
 
 | Capability | What Was Built & What You Can Study | Key Files |
 |---|---|---|
@@ -91,7 +96,7 @@ Every component below is implemented in code with typed contracts, automated tes
 
 ---
 
-### 3. Controlled Agent Runtime (Module 3)
+### 3. Controlled Agent Runtime
 
 | Capability | What Was Built & What You Can Study | Key Files |
 |---|---|---|
@@ -102,7 +107,7 @@ Every component below is implemented in code with typed contracts, automated tes
 
 ---
 
-### 4. Enterprise Auth, RBAC, Multi-Tenancy & Governance (Module 4)
+### 4. Enterprise Auth, RBAC, Multi-Tenancy & Governance
 
 | Capability | What Was Built & What You Can Study | Key Files |
 |---|---|---|
@@ -127,7 +132,7 @@ Every component below is implemented in code with typed contracts, automated tes
 
 ---
 
-### 5. AI Observability, Tracing & Citation Quality (Module 5)
+### 5. AI Observability, Tracing & Citation Quality
 
 | Capability | What Was Built & What You Can Study | Key Files |
 |---|---|---|
@@ -139,7 +144,7 @@ Every component below is implemented in code with typed contracts, automated tes
 
 ---
 
-### 6. Production Infrastructure, Cloud IaC & DevSecOps (Module 6)
+### 6. Production Infrastructure, Cloud IaC & DevSecOps
 
 | Capability | What Was Built & What You Can Study | Key Files |
 |---|---|---|
@@ -278,9 +283,9 @@ cd web && npm ci && npm run format:check && npm run test:coverage && npm run typ
 
 | Category | Document | Focus |
 |---|---|---|
-| **Overview & Status** | [Current State](docs/CURRENT_STATE.md) &middot; [Execution Plan](docs/EXECUTION_PLAN.md) &middot; [Product Requirements](docs/PRODUCT_REQUIREMENTS.md) &middot; [Architecture](docs/ARCHITECTURE.md) | Live status, roadmap, and modular-monolith design |
+| **Overview & Status** | [Learning Path &amp; Spec Kit](docs/LEARNING_PATH.md) &middot; [Current State](docs/CURRENT_STATE.md) &middot; [Execution Plan](docs/EXECUTION_PLAN.md) &middot; [Architecture](docs/ARCHITECTURE.md) | From-scratch study order, vibe-coding workflow, and architecture |
 | **Module Deep Dives** | [Module 1: Retrieval](docs/modules/MODULE_1_ADVANCED_RETRIEVAL.md) &middot; [Module 2: AI Gateway](docs/modules/MODULE_2_MULTI_PROVIDER_GATEWAY.md) &middot; [Module 3: Agents](docs/modules/MODULE_3_CONTROLLED_AGENT_RUNTIME.md) &middot; [Module 4: Enterprise](docs/modules/MODULE_4_ENTERPRISE_BACKEND.md) &middot; [Module 5: Observability](docs/modules/MODULE_5_AI_OBSERVABILITY.md) &middot; [Module 6: Prod Infra](docs/modules/MODULE_6_PRODUCTION_INFRASTRUCTURE.md) | Implementation walkthroughs, tradeoffs, and verification per stage |
-| **Spec Kit Specifications** | [004 Agent Runtime](specs/004-controlled-agent-runtime/spec.md) &middot; [005 Enterprise](specs/005-enterprise-backend/spec.md) &middot; [006 Observability](specs/006-ai-observability/spec.md) &middot; [007 Prod Infra](specs/007-production-infrastructure/spec.md) | Formal feature specs, contracts, data models, and quickstarts |
+| **Spec Kit Specifications** | [004 Agents](specs/004-controlled-agent-runtime/spec.md) &middot; [005 Enterprise](specs/005-enterprise-backend/spec.md) &middot; [006 Observability](specs/006-ai-observability/spec.md) &middot; [007 Prod Infra](specs/007-production-infrastructure/spec.md) &middot; [008 Learning Lab](specs/008-educational-retrieval-lab/spec.md) | Formal feature specs, contracts, data models, and quickstarts |
 | **Design, Ops & ADRs** | [Theme Workbook](docs/THEME_WORKBOOK.md) &middot; [Load Test Report](docs/benchmarks/LOAD_TEST_REPORT.md) &middot; [CI & PR Rules](docs/CI_AND_PULL_REQUESTS.md) &middot; [ADRs](docs/adr/README.md) | Design system, k6 benchmarks, branch policies, and architecture decisions |
 | **Production Runbooks** | [Deploy](docs/runbooks/deploy.md) &middot; [Rollback](docs/runbooks/rollback.md) &middot; [Backup & Restore](docs/runbooks/backup-restore.md) &middot; [Secret Rotation](docs/runbooks/secret-rotation.md) | Operational procedures for Compose, migrations, and S3 recovery |
 
@@ -293,3 +298,20 @@ cd web && npm ci && npm run format:check && npm run test:coverage && npm run typ
 - **Evaluate every layer on versioned, reviewed data** — retrieval quality, latency/cost SLAs, and load thresholds are measured continuously.
 - **Treat filings and LLM output as untrusted input** — sanitize, validate, and isolate tenant boundaries by default.
 - **Replaceable interfaces without premature microservices** — adapters keep Qdrant, PostgreSQL, Redis, LLM providers, and AWS/Floci swappable behind clean contracts.
+
+---
+
+## Author Recognition & Educational License
+
+**Created & Architected by Arjun Chauhan**
+
+- **GitHub:** <https://github.com/RockstArjun>
+- **LinkedIn:** <https://www.linkedin.com/in/rockstarjun/>
+- **Notice File:** [NOTICE](NOTICE)
+
+### License Summary (Educational & Non-Commercial Only)
+
+This project is open-sourced under the **[FinSight Educational & Non-Commercial Software License](LICENSE)** strictly for learning, academic instruction, portfolio demonstration, and spec-driven AI engineering study:
+
+- **Permitted:** Forking, cloning, studying, running locally, modifying, and teaching in non-commercial settings with intact attribution (`LICENSE` + `NOTICE` + links to Arjun Chauhan's GitHub & LinkedIn).
+- **Restricted:** Commercial deployment, SaaS hosting, paid consulting deliverables, or resale require prior written permission from **Arjun Chauhan**.

@@ -588,12 +588,12 @@ def render_readme_hero_svg(tokens: dict[str, Any] | None = None) -> str:
     _ = typo
 
     pills = [
-        ("01 Retrieval &amp; Eval", 48, 174),
-        ("02 AI Gateway", 232, 140),
-        ("03 Agent Runtime", 382, 162),
-        ("04 Enterprise RBAC", 554, 172),
-        ("05 Observability", 736, 158),
-        ("06 Prod Infra &amp; IaC", 904, 184),
+        ("Retrieval &amp; Eval", 48, 152),
+        ("AI Gateway", 210, 128),
+        ("Agent Runtime", 348, 148),
+        ("Enterprise RBAC", 506, 158),
+        ("Observability", 674, 146),
+        ("Cloud IaC", 830, 124),
     ]
     pill_nodes = "\n".join(
         f"""  <g transform="translate({x}, 212)">
@@ -641,13 +641,13 @@ def render_readme_hero_svg(tokens: dict[str, Any] | None = None) -> str:
   <text x="150" y="136" fill="{ink_muted}" font-family="{font_mono}" font-size="13">Evidence-First Hybrid RAG  ·  Multi-Provider SSE Gateway  ·  Controlled Agents  ·  Tenant RBAC  ·  OTel Observability  ·  Cloud IaC</text>
 
   <!-- Live badge on top right -->
-  <g transform="translate(972, 46)">
-    <rect x="0" y="0" width="180" height="34" rx="10" fill="{surface_input}" stroke="{border}" stroke-width="1"/>
+  <g transform="translate(954, 46)">
+    <rect x="0" y="0" width="198" height="34" rx="10" fill="{surface_input}" stroke="{border}" stroke-width="1"/>
     <circle cx="18" cy="17" r="4" fill="{html.escape(colors["success"], quote=True)}"/>
-    <text x="31" y="21.5" fill="{ink}" font-family="{font_mono}" font-size="12">6 / 6 MODULES READY</text>
+    <text x="31" y="21.5" fill="{ink}" font-family="{font_mono}" font-size="11.5">FULL-STACK AI PLATFORM</text>
   </g>
 
-  <!-- Six module status pills -->
+  <!-- Capability pills -->
 {pill_nodes}
 </svg>"""
 

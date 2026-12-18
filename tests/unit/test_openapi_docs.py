@@ -20,6 +20,8 @@ def test_openapi_schema_metadata_security_and_operations() -> None:
 
     assert spec["info"]["title"] == API_TITLE
     assert spec["info"]["version"] == API_VERSION
+    assert "Educational" in spec["info"]["license"]["name"]
+    assert "rockstarjun" in spec["info"]["contact"]["url"]
     assert spec["info"]["x-logo"]["url"] == "/docs/assets/favicon.svg"
     assert len(spec["servers"]) >= 2
     assert len(spec["x-tagGroups"]) == 3

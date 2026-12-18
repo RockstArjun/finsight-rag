@@ -1,0 +1,56 @@
+FinSight Educational & Non-Commercial Software License
+======================================================
+
+Copyright (c) 2026 Arjun Chauhan
+GitHub:   https://github.com/RockstArjun
+LinkedIn: https://www.linkedin.com/in/rockstarjun/
+
+1. Educational & Non-Commercial Grant
+-------------------------------------
+Permission is hereby granted, free of charge, to any individual or non-profit
+educational institution obtaining a copy of this software and associated
+documentation, specifications, and design assets ("Software") to view, fork,
+clone, study, execute, modify, and share the Software strictly for
+Non-Commercial Educational Purposes.
+
+"Non-Commercial Educational Purposes" includes:
+  (a) Self-study, coursework, classroom instruction, workshops, and academic
+      research;
+  (b) Personal non-monetized portfolio demonstrations and technical learning;
+  (c) Forking and adapting the Software to learn software architecture,
+      AI engineering, RAG pipelines, Spec Kit workflows, or cloud tooling.
+
+2. Commercial Restrictions
+--------------------------
+You may NOT use, host, distribute, sublicense, sell, bundle, or operate this
+Software—or any derivative work based on it—for any commercial advantage,
+monetary compensation, SaaS offering, paid consulting deliverable, or internal
+production business operations without prior written commercial permission from
+the copyright holder (Arjun Chauhan, contactable via GitHub @RockstArjun or
+LinkedIn https://www.linkedin.com/in/rockstarjun/).
+
+3. Attribution & Notice Preservation
+------------------------------------
+Any permitted copy, fork, redistribution, or public demonstration of the
+Software or substantial portions thereof MUST:
+  (a) Retain this LICENSE file and the accompanying NOTICE file intact;
+  (b) Clearly credit the original creator: Arjun Chauhan
+      (GitHub: https://github.com/RockstArjun |
+       LinkedIn: https://www.linkedin.com/in/rockstarjun/);
+  (c) Clearly document any modifications made to the original Software.
+
+4. No Trademark Grant
+---------------------
+This license does not grant permission to use the creator's personal name,
+GitHub handle, LinkedIn profile, or institutional endorsements to promote
+derived projects without prior written consent, beyond required attribution.
+
+5. Disclaimer of Warranty & Limitation of Liability
+---------------------------------------------------
+THE SOFTWARE AND ALL ACCOMPANYING FINANCIAL RESEARCH EXAMPLES ARE PROVIDED FOR
+EDUCATIONAL PURPOSES ONLY AND DO NOT CONSTITUTE FINANCIAL, INVESTMENT, LEGAL, OR
+TAX ADVICE. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, ACCURACY OF FINANCIAL DATA, OR
+NON-INFRINGEMENT. IN NO EVENT SHALL THE AUTHOR OR COPYRIGHT HOLDER BE LIABLE FOR
+ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.

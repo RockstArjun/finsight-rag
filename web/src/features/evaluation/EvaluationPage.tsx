@@ -16,6 +16,7 @@ import type {
   RetrievalMode,
   SearchResponse,
 } from '../../shared/api/types'
+import { useSound } from '../../shared/sound/useSound'
 import { EvidenceList } from '../retrieval/components/EvidenceList'
 
 const modes: RetrievalMode[] = ['dense', 'sparse', 'hybrid', 'reranked']
@@ -43,6 +44,7 @@ export function EvaluationPage() {
   >({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const { playClick, playSuccess, playError } = useSound()
   const selected = queries.find((item) => item.id === selectedId) ?? null
   const grades = selected ? (reviewByQuery[selected.id]?.grades ?? selected.judgments ?? {}) : {}
   const notes = selected ? (reviewByQuery[selected.id]?.notes ?? selected.notes ?? '') : ''
@@ -85,15 +87,21 @@ export function EvaluationPage() {
     let active = true
     getEvaluationCandidates(item.id, candidateMode)
       .then((response) => {
-        if (active) setCandidateResult({ queryId: item.id, mode: candidateMode, response })
+        if (active) {
+          setError('')
+          setCandidateResult({ queryId: item.id, mode: candidateMode, response })
+        }
       })
       .catch((cause) => {
-        if (active) setError(cause instanceof Error ? cause.message : 'Candidate retrieval failed.')
+        if (active) {
+          setError(cause instanceof Error ? cause.message : 'Candidate retrieval failed.')
+          playError()
+        }
       })
     return () => {
       active = false
     }
-  }, [queries, selectedId, candidateMode])
+  }, [queries, selectedId, candidateMode, playError])
 
   useEffect(() => {
     if (!running) return
@@ -153,8 +161,10 @@ export function EvaluationPage() {
         ),
       )
       setCoverage(await getEvaluation())
+      playSuccess()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Review could not be saved.')
+      playError()
     } finally {
       setBusy(false)
     }
@@ -166,8 +176,10 @@ export function EvaluationPage() {
     try {
       const nextJob = await startEvaluation(modes, 24)
       setJob(nextJob)
+      playSuccess()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Evaluation could not be started.')
+      playError()
     } finally {
       setBusy(false)
     }
@@ -176,7 +188,7 @@ export function EvaluationPage() {
   return (
     <>
       <div className="eyebrow">
-        <span className="eyebrow-line" /> MODULE 01 <span>EVIDENCE EVALUATION</span>
+        <span className="eyebrow-line" /> BENCHMARKS <span>EVIDENCE EVALUATION</span>
       </div>
       <div className="intro">
         <div>
@@ -205,6 +217,21 @@ export function EvaluationPage() {
         <div role="alert" className="notice error">
           <b>Evaluation action failed</b>
           <span>{error}</span>
+          {candidateMode !== 'sparse' && (
+            <div className="notice-actions">
+              <button
+                type="button"
+                className="facet-pill active"
+                onClick={() => {
+                  playClick()
+                  setError('')
+                  setCandidateMode('sparse')
+                }}
+              >
+                Switch to BM25 (works without Ollama)
+              </button>
+            </div>
+          )}
         </div>
       )}
       <section className="evaluation-workspace">

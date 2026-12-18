@@ -29,8 +29,12 @@ API_SUMMARY = (
 )
 API_VERSION = "2.0.0"
 API_CONTACT = {
-    "name": "FinSight Platform Engineering",
-    "url": "https://github.com/RockstArjun/finsight-rag",
+    "name": "Arjun Chauhan (GitHub @RockstArjun · LinkedIn rockstarjun)",
+    "url": "https://www.linkedin.com/in/rockstarjun/",
+}
+API_LICENSE = {
+    "name": "FinSight Educational Non-Commercial License",
+    "url": "https://github.com/RockstArjun/finsight-rag/blob/main/LICENSE",
 }
 API_SERVERS = [
     {"url": "/", "description": "Active Origin (Recommended)"},
@@ -963,6 +967,7 @@ def build_custom_openapi(app: FastAPI):
             tags=OPENAPI_TAGS,
             servers=API_SERVERS,
             contact=API_CONTACT,
+            license_info=API_LICENSE,
         )
 
         schema.setdefault("info", {})["x-logo"] = {

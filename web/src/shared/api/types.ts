@@ -363,3 +363,26 @@ export type PurgeTelemetryResponse = {
   purged_count: number
   cutoff: string
 }
+
+export type CorpusFacetCount = {
+  value: string
+  count: number
+}
+
+export type CorpusChunkSample = {
+  chunk_id: string
+  text_preview: string
+  token_estimate: number
+  chunk_type: 'prose' | 'table'
+  metadata: Record<string, unknown>
+}
+
+export type CorpusOverviewResponse = {
+  status: 'ok' | 'empty' | 'unavailable'
+  snapshot_id?: string | null
+  total_chunks: number
+  tickers: CorpusFacetCount[]
+  doc_types: CorpusFacetCount[]
+  chunk_types: CorpusFacetCount[]
+  sample_chunks: CorpusChunkSample[]
+}

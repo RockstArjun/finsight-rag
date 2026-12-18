@@ -102,7 +102,7 @@ export function AiGatewayPage() {
   return (
     <>
       <div className="eyebrow">
-        <span className="eyebrow-line" /> MODULE 02 <span>MULTI-PROVIDER AI GATEWAY</span>
+        <span className="eyebrow-line" /> AI GATEWAY <span>MULTI-PROVIDER STREAMING</span>
       </div>
       <div className="intro">
         <div>

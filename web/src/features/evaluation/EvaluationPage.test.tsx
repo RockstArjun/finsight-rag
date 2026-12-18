@@ -100,9 +100,13 @@ describe('evaluation review page', () => {
     await waitFor(() => expect(api.startEvaluation).toHaveBeenCalled())
   })
 
-  it('shows retrieval and save errors instead of implying review succeeded', async () => {
-    api.getEvaluationCandidates.mockRejectedValue(new Error('Ollama unavailable'))
+  it('shows retrieval errors and offers 1-click BM25 fallback without Module labels', async () => {
+    api.getEvaluationCandidates.mockRejectedValueOnce(new Error('Ollama unavailable'))
     render(<EvaluationPage />)
+    expect(screen.queryByText(/MODULE 0/i)).not.toBeInTheDocument()
     expect(await screen.findByRole('alert')).toHaveTextContent('Ollama unavailable')
+    fireEvent.click(screen.getByRole('button', { name: /switch to bm25/i }))
+    expect(await screen.findByText('Reported sales were 42.')).toBeInTheDocument()
+    expect(api.getEvaluationCandidates).toHaveBeenLastCalledWith('q1', 'sparse')
   })
 })
