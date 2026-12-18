@@ -573,14 +573,30 @@ export const PROJECT_FOLDER_MAP: ProjectFolderNode[] = [
       '60fps GPU-composited Framer Motion UI with zero-dependency Web Audio feedback and BM25 fallback.',
   },
   {
+    path: 'web/src/features/evaluation/',
+    category: 'Frontend',
+    purpose:
+      'Interactive Evaluation Learning Lab featuring an offline Metric Playground (Recall@5, MRR, nDCG@5), guided 0–3 grading rubric with live score preview, and 4-mode Benchmark Visualizer with per-query inspector.',
+    keyFiles: [
+      'EvaluationPage.tsx',
+      'metricsMath.ts',
+      'components/MetricPlayground.tsx',
+      'components/GradingRubricCard.tsx',
+      'components/BenchmarkVisualizer.tsx',
+    ],
+    patternTaught:
+      'Offline 1:1 TypeScript metric parity, GPU-composited comparison bars, and live draft qrel score preview.',
+  },
+  {
     path: 'specs/ & .specify/',
     category: 'Spec Kit',
     purpose:
-      'Project Constitution (v1.1.0) and chronological GitHub Spec Kit specs (001 through 009) from spec -> plan -> tasks.',
+      'Project Constitution (v1.1.0) and chronological GitHub Spec Kit specs (001 through 010) from spec -> plan -> tasks.',
     keyFiles: [
       '.specify/memory/constitution.md',
       'specs/008-educational-retrieval-lab/spec.md',
       'specs/009-public-platform-handbook/spec.md',
+      'specs/010-evaluation-learning-lab/spec.md',
     ],
     patternTaught:
       'Disciplined spec-driven AI engineering where every capability starts with clear contracts.',

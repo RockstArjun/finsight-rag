@@ -16,8 +16,11 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime
+from math import ceil
 from pathlib import Path
+from statistics import median
 from threading import Lock
+from typing import Any
 
 from finsight.api.auth import (
     auth_enabled,
@@ -812,26 +815,80 @@ def evaluation_status() -> dict:
     }
 
 
+def _percentile(values: list[float], fraction: float) -> float | None:
+    if not values:
+        return None
+    if fraction == 0.5:
+        return round(float(median(values)), 2)
+    ordered = sorted(values)
+    index = min(len(ordered) - 1, max(0, ceil(fraction * len(ordered)) - 1))
+    return round(float(ordered[index]), 2)
+
+
+def _summarize_evaluation_runs(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Strip bloated passage text arrays while preserving per-query metrics and latency stats."""
+    summaries: list[dict[str, Any]] = []
+    for run in runs:
+        raw_queries = run.get("queries") or []
+        latencies = [
+            float(query["latency_ms"])
+            for query in raw_queries
+            if isinstance(query.get("latency_ms"), (int, float))
+            and not isinstance(query.get("latency_ms"), bool)
+        ]
+        compact_queries = [
+            {
+                "query_id": query.get("query_id"),
+                "question": query.get("question"),
+                "judgment_status": query.get("judgment_status"),
+                "filters": query.get("filters") or {},
+                "latency_ms": query.get("latency_ms"),
+                "error": query.get("error"),
+                "metrics": query.get("metrics") or {},
+                "result_count": (
+                    len(query.get("results") or [])
+                    if "results" in query
+                    else int(query.get("result_count") or 0)
+                ),
+            }
+            for query in raw_queries
+        ]
+        summaries.append(
+            {
+                "mode": run.get("mode"),
+                "metrics": run.get("metrics") or {},
+                "median_latency_ms": _percentile(latencies, 0.5),
+                "p95_latency_ms": _percentile(latencies, 0.95),
+                "error_count": sum(1 for query in raw_queries if query.get("error")),
+                "queries": compact_queries,
+            }
+        )
+    return summaries
+
+
 def evaluation_report() -> dict:
     status = evaluation_status()
     report_path = Path(os.getenv("EVAL_REPORT_PATH", "data/evaluation/reports/latest.json"))
     if report_path.exists():
         saved = json.loads(report_path.read_text())
+        raw_runs = saved.get("runs") or []
         return {
             "status": "complete",
             "dataset_version": saved.get("dataset_version", status["dataset_version"]),
+            "snapshot_id": saved.get("snapshot_id"),
             "coverage": {
                 "queries": status["query_count"],
                 "judged_queries": status["judged_query_count"],
                 "evidence_judgments": status["evidence_judgment_count"],
             },
-            "metrics": (saved.get("runs") or [{}])[0].get("metrics", {}),
+            "metrics": (raw_runs[0].get("metrics", {}) if raw_runs else {}),
             "caveats": ["Only evidence-judged queries contribute to relevance metrics."],
-            "runs": saved.get("runs", []),
+            "runs": _summarize_evaluation_runs(raw_runs),
         }
     return {
         "status": "not_run",
         "dataset_version": status["dataset_version"],
+        "snapshot_id": None,
         "coverage": {
             "queries": status["query_count"],
             "judged_queries": status["judged_query_count"],

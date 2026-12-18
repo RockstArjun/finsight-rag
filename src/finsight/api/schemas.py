@@ -253,6 +253,7 @@ class EvaluationStatus(BaseModel):
 class EvaluationReport(BaseModel):
     status: str
     dataset_version: str
+    snapshot_id: str | None = None
     coverage: dict[str, int]
     metrics: dict[str, float | None]
     caveats: list[str]

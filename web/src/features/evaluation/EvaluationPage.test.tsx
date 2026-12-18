@@ -100,6 +100,140 @@ describe('evaluation review page', () => {
     await waitFor(() => expect(api.startEvaluation).toHaveBeenCalled())
   })
 
+  it('supports interactive playground presets, slot reordering, and live rubric preview', async () => {
+    render(<EvaluationPage />)
+    expect(await screen.findByText('Reported sales were 42.')).toBeInTheDocument()
+
+    // Buried Answer (#4) preset starts with Rank #4 grade 3 -> MRR 0.250
+    expect(screen.getByTestId('playground-mrr')).toHaveTextContent('0.250')
+
+    // Move Rank #4 up twice to Rank #2 -> MRR jumps to 0.500
+    fireEvent.click(screen.getByRole('button', { name: 'Move rank 4 up' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Move rank 3 up' }))
+    expect(screen.getByTestId('playground-mrr')).toHaveTextContent('0.500')
+
+    // Switch to Perfect Rank #1 preset -> MRR 1.000 & Recall@5 1.000
+    fireEvent.click(screen.getByRole('button', { name: 'Perfect Rank #1' }))
+    expect(screen.getByTestId('playground-mrr')).toHaveTextContent('1.000')
+    expect(screen.getByTestId('playground-recall5')).toHaveTextContent('1.000')
+
+    // Toggle formula breakdown and playground collapse
+    fireEvent.click(screen.getByRole('button', { name: 'Show formula math' }))
+    expect(screen.getByText(/gain\(r\) =/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Hide playground' }))
+    expect(screen.queryByTestId('playground-mrr')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Open playground' }))
+    expect(screen.getByTestId('playground-mrr')).toBeInTheDocument()
+
+    // Live rubric score preview updates immediately when grading candidate e1
+    expect(screen.getByTestId('rubric-preview-mrr')).toHaveTextContent('—')
+    fireEvent.change(screen.getByLabelText('Relevance for e1'), { target: { value: '3' } })
+    expect(screen.getByTestId('rubric-preview-mrr')).toHaveTextContent('1.000')
+    expect(screen.getByTestId('rubric-preview-recall5')).toHaveTextContent('1.000')
+  })
+
+  it('renders 4-mode benchmark visualizer, per-query slices, and jumps to selected query', async () => {
+    const query2 = {
+      ...query,
+      id: 'q2',
+      question: 'What was unanswerable risk exposure?',
+      judgment_status: 'reviewed_no_relevant',
+    }
+    api.listEvaluationQueries.mockResolvedValue([query, query2])
+    api.getEvaluationReport.mockResolvedValue({
+      status: 'complete',
+      snapshot_id: 'finsight_filings_module1_v2:demo',
+      coverage: { queries: 2, judged_queries: 2, evidence_judgments: 4 },
+      caveats: [],
+      metrics: { 'recall@5': 0.5, 'recall@10': 0.8, mrr: 0.9, 'ndcg@10': 0.7 },
+      runs: [
+        {
+          mode: 'dense',
+          metrics: {
+            eligible_queries: 1,
+            'recall@5': 0.5,
+            'recall@10': 0.85,
+            mrr: 0.75,
+            'ndcg@10': 0.65,
+          },
+          median_latency_ms: 112.4,
+          p95_latency_ms: 350.0,
+          error_count: 0,
+          queries: [
+            {
+              query_id: 'q1',
+              question: query.question,
+              judgment_status: 'reviewed_evidence',
+              latency_ms: 110,
+              metrics: { 'recall@5': 0.5, 'recall@10': 0.85, mrr: 0.75, 'ndcg@10': 0.65 },
+            },
+            {
+              query_id: 'q2',
+              question: query2.question,
+              judgment_status: 'reviewed_no_relevant',
+              latency_ms: 95,
+              metrics: { 'recall@5': null, 'recall@10': null, mrr: null, 'ndcg@10': null },
+            },
+          ],
+        },
+        {
+          mode: 'reranked',
+          metrics: {
+            eligible_queries: 1,
+            'recall@5': 0.45,
+            'recall@10': 0.6,
+            mrr: 0.95,
+            'ndcg@10': 0.72,
+          },
+          median_latency_ms: 58100,
+          p95_latency_ms: 120000,
+          error_count: 0,
+          queries: [
+            {
+              query_id: 'q1',
+              question: query.question,
+              judgment_status: 'reviewed_evidence',
+              latency_ms: 58100,
+              metrics: { 'recall@5': 0.45, 'recall@10': 0.6, mrr: 0.95, 'ndcg@10': 0.72 },
+            },
+            {
+              query_id: 'q2',
+              question: query2.question,
+              judgment_status: 'reviewed_no_relevant',
+              latency_ms: 42000,
+              metrics: { 'recall@5': null, 'recall@10': null, mrr: null, 'ndcg@10': null },
+            },
+          ],
+        },
+      ],
+    })
+
+    render(<EvaluationPage />)
+    expect(
+      await screen.findByText(/Snapshot: finsight_filings_module1_v2:demo/),
+    ).toBeInTheDocument()
+    expect(screen.getByText('58.1 s med')).toBeInTheDocument()
+    expect(screen.getByText('112 ms med')).toBeInTheDocument()
+    expect(screen.getAllByText('#1 Best')).toHaveLength(1)
+
+    // Switch metric to Recall@10 and check dense leads
+    fireEvent.click(screen.getByRole('button', { name: 'Recall@10' }))
+    expect(
+      screen.getByText(/Fraction of known relevant evidence caught in the top 10/),
+    ).toBeInTheDocument()
+
+    // Filter per-query explorer to No relevant
+    fireEvent.click(screen.getByRole('button', { name: 'No relevant' }))
+    const inspectButtons = screen.getAllByRole('button', { name: 'Inspect & grade ↑' })
+    expect(inspectButtons).toHaveLength(1)
+
+    // Click Inspect & grade to switch the active query to q2
+    fireEvent.click(inspectButtons[0])
+    await waitFor(() => expect(api.getEvaluationCandidates).toHaveBeenCalledWith('q2', 'hybrid'))
+    expect(screen.queryByText(/Phase \d/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Module \d/i)).not.toBeInTheDocument()
+  })
+
   it('shows retrieval errors and offers 1-click BM25 fallback without Module labels', async () => {
     api.getEvaluationCandidates.mockRejectedValueOnce(new Error('Ollama unavailable'))
     render(<EvaluationPage />)

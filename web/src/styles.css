@@ -3582,3 +3582,677 @@ select:focus-visible {
     display: none;
   }
 }
+
+/* Evaluation Learning Lab (Spec 010) */
+.eval-playground {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px 20px;
+  margin-bottom: 20px;
+}
+
+.playground-header,
+.playground-toolbar,
+.bench-query-head,
+.benchmark-run-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.playground-body {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 14px;
+}
+
+.playground-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.corpus-relevant-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+}
+
+.stepper-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface-input);
+  border: 1px solid var(--border);
+  border-radius: var(--fs-radius-pill);
+  padding: 3px 8px;
+}
+
+.stepper-controls button {
+  background: transparent;
+  border: 0;
+  color: var(--accent);
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.stepper-controls button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.stepper-controls strong {
+  min-width: 18px;
+  text-align: center;
+  font-family: var(--fs-font-mono);
+  color: var(--ink);
+}
+
+.playground-caption {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.playground-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.playground-slots {
+  display: grid;
+  gap: 9px;
+}
+
+.playground-slot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  background: var(--surface-input);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-hover);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.playground-slot.grade-0 {
+  border-left-color: var(--ink-muted);
+}
+
+.playground-slot.grade-1 {
+  border-left-color: var(--fs-info);
+}
+
+.playground-slot.grade-2 {
+  border-left-color: var(--fs-warning);
+}
+
+.playground-slot.grade-3 {
+  border-left-color: var(--fs-success);
+}
+
+.slot-rank-col {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.slot-rank-badge {
+  font-family: var(--fs-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  min-width: 24px;
+}
+
+.slot-move-buttons {
+  display: grid;
+  gap: 3px;
+}
+
+.slot-move-buttons button {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--ink-secondary);
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 11px;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.slot-move-buttons button:hover:not(:disabled) {
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.slot-move-buttons button:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.slot-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.slot-info b {
+  font-size: 13px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.slot-info small {
+  font-family: var(--fs-font-mono);
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.grade-pills {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.grade-pill {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.grade-pill span {
+  font-family: var(--fs-font-mono);
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 1.1;
+}
+
+.grade-pill small {
+  font-size: 9.5px;
+  line-height: 1.2;
+}
+
+.grade-pill.selected.grade-0 {
+  background: rgba(139, 147, 141, 0.16);
+  border-color: var(--ink-muted);
+  color: var(--ink);
+}
+
+.grade-pill.selected.grade-1 {
+  background: var(--fs-info-soft);
+  border-color: rgba(96, 165, 250, 0.55);
+  color: var(--fs-info);
+}
+
+.grade-pill.selected.grade-2 {
+  background: var(--fs-warning-soft);
+  border-color: rgba(251, 191, 36, 0.55);
+  color: var(--fs-warning);
+}
+
+.grade-pill.selected.grade-3 {
+  background: var(--fs-success-soft);
+  border-color: rgba(52, 211, 153, 0.55);
+  color: var(--fs-success);
+}
+
+.playground-metrics {
+  display: grid;
+  gap: 10px;
+}
+
+.playground-metric-card {
+  background: var(--surface-input);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 8px;
+}
+
+.metric-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.metric-card-top small {
+  display: block;
+  font-family: var(--fs-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+}
+
+.metric-card-top strong {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.metric-card-top b {
+  font-family: var(--fs-font-mono);
+  font-size: 20px;
+  color: var(--accent);
+}
+
+.metric-bar-track,
+.bench-bar-track {
+  position: relative;
+  height: 7px;
+  border-radius: var(--fs-radius-pill);
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+.metric-bar-fill,
+.bench-bar-fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  border-radius: var(--fs-radius-pill);
+  background: linear-gradient(90deg, #87ae47, var(--accent));
+}
+
+.bench-bar-fill.winner {
+  background: linear-gradient(90deg, var(--fs-success), var(--accent));
+}
+
+.metric-formula-line {
+  margin: 0;
+  font-family: var(--fs-font-mono);
+  font-size: 11px;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+}
+
+.formula-toggle-btn {
+  justify-self: start;
+  padding: 5px 10px;
+  font-size: 11.5px;
+}
+
+.formula-trace {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px;
+  display: grid;
+  gap: 6px;
+}
+
+.formula-trace code {
+  font-family: var(--fs-font-mono);
+  font-size: 11px;
+  color: var(--accent);
+}
+
+.formula-terms-grid {
+  display: grid;
+  gap: 4px;
+  font-family: var(--fs-font-mono);
+  font-size: 11px;
+  color: var(--ink-secondary);
+}
+
+.rubric-card {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0 14px;
+}
+
+.rubric-legend {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.rubric-pill {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: var(--surface-input);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 8px 10px;
+}
+
+.rubric-pill b {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  font-family: var(--fs-font-mono);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.rubric-pill.grade-0 b {
+  background: rgba(139, 147, 141, 0.2);
+  color: var(--ink-secondary);
+}
+
+.rubric-pill.grade-1 b {
+  background: var(--fs-info-soft);
+  color: var(--fs-info);
+}
+
+.rubric-pill.grade-2 b {
+  background: var(--fs-warning-soft);
+  color: var(--fs-warning);
+}
+
+.rubric-pill.grade-3 b {
+  background: var(--fs-success-soft);
+  color: var(--fs-success);
+}
+
+.rubric-pill span {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.rubric-pill small {
+  display: block;
+  font-size: 10.5px;
+  color: var(--ink-muted);
+}
+
+.rubric-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  background: rgba(195, 237, 121, 0.05);
+  border: 1px solid var(--accent-border);
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+
+.rubric-preview-copy small {
+  display: block;
+  font-family: var(--fs-font-mono);
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: 0.08em;
+}
+
+.rubric-preview-copy span {
+  font-size: 12px;
+  color: var(--ink-secondary);
+}
+
+.rubric-preview-scores {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.rubric-preview-scores small {
+  display: block;
+  font-family: var(--fs-font-mono);
+  font-size: 9.5px;
+  color: var(--ink-muted);
+}
+
+.rubric-preview-scores b {
+  font-family: var(--fs-font-mono);
+  font-size: 14.5px;
+  color: var(--ink);
+}
+
+.snapshot-chip {
+  display: inline-block;
+  margin-top: 8px;
+  font-family: var(--fs-font-mono);
+  font-size: 11px;
+  color: var(--ink-secondary);
+  background: var(--surface-input);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 9px;
+}
+
+.bench-viz {
+  display: grid;
+  gap: 18px;
+  margin-top: 16px;
+}
+
+.bench-metric-switcher {
+  display: grid;
+  gap: 8px;
+}
+
+.bench-metric-desc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-secondary);
+}
+
+.bench-bar-chart {
+  display: grid;
+  gap: 10px;
+}
+
+.bench-bar-row {
+  display: grid;
+  grid-template-columns: minmax(190px, 240px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  background: var(--surface-input);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 11px 14px;
+}
+
+.bench-bar-row.winner {
+  border-color: var(--accent-border);
+  background: rgba(195, 237, 121, 0.04);
+}
+
+.bench-mode-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bench-bar-label strong {
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.bench-bar-label small {
+  display: block;
+  font-size: 11px;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+
+.bench-winner-badge {
+  font-family: var(--fs-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--fs-success);
+  background: var(--fs-success-soft);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  border-radius: var(--fs-radius-pill);
+  padding: 2px 7px;
+}
+
+.bench-bar-stats {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+.bench-score-value {
+  font-family: var(--fs-font-mono);
+  font-size: 15px;
+  color: var(--accent);
+  min-width: 52px;
+  text-align: right;
+}
+
+.bench-latency-pill {
+  font-family: var(--fs-font-mono);
+  font-size: 10.5px;
+  color: var(--ink-secondary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--fs-radius-pill);
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.bench-learn-callout {
+  background: var(--surface-elevated);
+  border: 1px solid var(--accent-border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  font-size: 13px;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}
+
+.bench-learn-callout b {
+  color: var(--accent);
+}
+
+.bench-query-explorer {
+  display: grid;
+  gap: 12px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.bench-query-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-input);
+}
+
+.bench-query-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.bench-query-table th,
+.bench-query-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.bench-query-table th {
+  font-family: var(--fs-font-mono);
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  background: var(--surface);
+  white-space: nowrap;
+}
+
+.bench-query-table tr.active-row td {
+  background: rgba(195, 237, 121, 0.05);
+}
+
+.bench-query-cell {
+  display: grid;
+  gap: 3px;
+  min-width: 210px;
+}
+
+.bench-query-cell code {
+  font-family: var(--fs-font-mono);
+  font-size: 11px;
+  color: var(--accent);
+}
+
+.bench-query-cell span {
+  color: var(--ink-secondary);
+  line-height: 1.4;
+}
+
+.bench-cell-metric {
+  display: grid;
+  gap: 2px;
+  font-family: var(--fs-font-mono);
+}
+
+.bench-cell-metric b {
+  color: var(--ink);
+}
+
+.bench-cell-metric small {
+  font-size: 10.5px;
+  color: var(--ink-muted);
+}
+
+.bench-query-table td.best-cell .bench-cell-metric b {
+  color: var(--fs-success);
+}
+
+.bench-inspect-btn {
+  padding: 5px 10px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+@media (max-width: 960px) {
+  .playground-grid {
+    grid-template-columns: 1fr;
+  }
+  .rubric-legend {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .playground-slot {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .rubric-legend {
+    grid-template-columns: 1fr;
+  }
+  .bench-bar-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .bench-bar-stats {
+    justify-content: flex-start;
+  }
+}

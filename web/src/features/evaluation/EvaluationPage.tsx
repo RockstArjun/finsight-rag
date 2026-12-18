@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { motion } from 'framer-motion'
 import {
   getEvaluation,
   getEvaluationCandidates,
@@ -16,8 +17,12 @@ import type {
   RetrievalMode,
   SearchResponse,
 } from '../../shared/api/types'
+import { LearnBanner } from '../../shared/components/LearnBanner'
 import { useSound } from '../../shared/sound/useSound'
 import { EvidenceList } from '../retrieval/components/EvidenceList'
+import { BenchmarkVisualizer } from './components/BenchmarkVisualizer'
+import { GradingRubricCard } from './components/GradingRubricCard'
+import { MetricPlayground } from './components/MetricPlayground'
 
 const modes: RetrievalMode[] = ['dense', 'sparse', 'hybrid', 'reranked']
 const statusLabel: Record<string, string> = {
@@ -44,7 +49,9 @@ export function EvaluationPage() {
   >({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const { playClick, playSuccess, playError } = useSound()
+  const [showPlayground, setShowPlayground] = useState(true)
+  const reviewSectionRef = useRef<HTMLElement | null>(null)
+  const { playClick, playSuccess, playError, playToggle } = useSound()
   const selected = queries.find((item) => item.id === selectedId) ?? null
   const grades = selected ? (reviewByQuery[selected.id]?.grades ?? selected.judgments ?? {}) : {}
   const notes = selected ? (reviewByQuery[selected.id]?.notes ?? selected.notes ?? '') : ''
@@ -185,6 +192,13 @@ export function EvaluationPage() {
     }
   }
 
+  function handleInspectQuery(queryId: string) {
+    setSelectedId(queryId)
+    if (typeof reviewSectionRef.current?.scrollIntoView === 'function') {
+      reviewSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
+
   return (
     <>
       <div className="eyebrow">
@@ -198,8 +212,8 @@ export function EvaluationPage() {
             <em>Measure retrieval.</em>
           </h1>
           <p>
-            Human judgments become qrels only after you complete a review. Drafts never affect
-            benchmark metrics.
+            Experiment with ranking metrics interactively, grade real SEC passage candidates from
+            0–3, and compare retrieval strategies side by side.
           </p>
         </div>
         <div className="snapshot">
@@ -213,6 +227,53 @@ export function EvaluationPage() {
           </small>
         </div>
       </div>
+      <LearnBanner
+        conceptTag="EVALUATION LAB"
+        title="How Retrieval Quality Is Measured Without Guessing"
+        summary="Every RAG system makes tradeoffs between catching every clue (Recall), putting the best clue #1 (MRR), grading partial vs exact answers (nDCG), and speed (Latency). Draft reviews stay quarantined until finalized so unverified work never distorts published benchmarks."
+        takeaways={[
+          'Recall@K answers: what share of all known relevant passages in the corpus appeared in the top K results?',
+          'MRR rewards placing the very first relevant passage near Rank #1 — cross-encoder reranking boosts MRR dramatically.',
+          'nDCG@10 uses graded 0–3 judgments so a direct answer (3) beats faint context (1) at the top of the list.',
+        ]}
+        codeRefs={[
+          { label: 'metrics.py', path: 'src/finsight/evaluation/metrics.py' },
+          { label: 'review.py', path: 'src/finsight/evaluation/review.py' },
+          { label: 'runner.py', path: 'src/finsight/evaluation/runner.py' },
+        ]}
+      />
+      <motion.section
+        className="eval-playground"
+        aria-label="Interactive Metrics Playground"
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2, ease: 'easeOut' }}
+      >
+        <div className="playground-header">
+          <div>
+            <div className="panel-label">
+              <span>SANDBOX</span> INTERACTIVE METRIC PLAYGROUND
+            </div>
+            <p className="corpus-sub">
+              Reorder passages (↑/↓) or toggle 0–3 grades to see Recall@5, MRR, and nDCG@5
+              recalculate live using our exact Python evaluation formulas.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="corpus-toggle-btn"
+            aria-expanded={showPlayground}
+            onClick={() => {
+              const next = !showPlayground
+              playToggle(next)
+              setShowPlayground(next)
+            }}
+          >
+            {showPlayground ? 'Hide playground' : 'Open playground'}
+          </button>
+        </div>
+        {showPlayground && <MetricPlayground />}
+      </motion.section>
       {error && (
         <div role="alert" className="notice error">
           <b>Evaluation action failed</b>
@@ -234,7 +295,11 @@ export function EvaluationPage() {
           )}
         </div>
       )}
-      <section className="evaluation-workspace">
+      <section
+        className="evaluation-workspace"
+        ref={reviewSectionRef}
+        aria-label="Human relevance review workspace"
+      >
         <aside className="review-queue" aria-label="Evaluation query list">
           <div className="panel-label">
             <span>01</span> REVIEW QUERIES
@@ -245,7 +310,10 @@ export function EvaluationPage() {
                 type="button"
                 key={query.id}
                 className={`review-query ${selectedId === query.id ? 'selected' : ''}`}
-                onClick={() => setSelectedId(query.id)}
+                onClick={() => {
+                  playClick()
+                  setSelectedId(query.id)
+                }}
               >
                 <b>{query.question}</b>
                 <span>{query.category.replaceAll('_', ' ')}</span>
@@ -280,7 +348,10 @@ export function EvaluationPage() {
                   <select
                     aria-label="Candidate retrieval mode"
                     value={candidateMode}
-                    onChange={(event) => setCandidateMode(event.target.value as RetrievalMode)}
+                    onChange={(event) => {
+                      playClick()
+                      setCandidateMode(event.target.value as RetrievalMode)
+                    }}
                   >
                     {modes.map((mode) => (
                       <option key={mode} value={mode}>
@@ -301,10 +372,7 @@ export function EvaluationPage() {
                   <div className="panel-label">
                     <span>03</span> HUMAN RELEVANCE LABELS
                   </div>
-                  <p>
-                    0 = not relevant · 1 = background context · 2 = supports part of the question ·
-                    3 = directly answers it
-                  </p>
+                  <GradingRubricCard candidates={candidates.results} grades={grades} />
                   {candidates.results.map((item) => (
                     <label className="judgment-row" key={item.chunk_id}>
                       <span>
@@ -314,18 +382,27 @@ export function EvaluationPage() {
                       <select
                         aria-label={`Relevance for ${item.chunk_id}`}
                         value={grades[item.chunk_id] ?? ''}
-                        onChange={(event) =>
-                          setReviewByQuery((current) => ({
-                            ...current,
-                            [selected.id]: {
-                              grades: {
-                                ...(current[selected.id]?.grades ?? selected.judgments ?? {}),
-                                [item.chunk_id]: Number(event.target.value),
+                        onChange={(event) => {
+                          playClick()
+                          const raw = event.target.value
+                          setReviewByQuery((current) => {
+                            const nextGrades = {
+                              ...(current[selected.id]?.grades ?? selected.judgments ?? {}),
+                            }
+                            if (raw === '') {
+                              delete nextGrades[item.chunk_id]
+                            } else {
+                              nextGrades[item.chunk_id] = Number(raw)
+                            }
+                            return {
+                              ...current,
+                              [selected.id]: {
+                                grades: nextGrades,
+                                notes: current[selected.id]?.notes ?? selected.notes ?? '',
                               },
-                              notes: current[selected.id]?.notes ?? selected.notes ?? '',
-                            },
-                          }))
-                        }
+                            }
+                          })
+                        }}
                       >
                         <option value="">Not reviewed</option>
                         <option value="0">0 · Not relevant</option>
@@ -380,7 +457,12 @@ export function EvaluationPage() {
           )}
         </section>
       </section>
-      <section className="evaluation-panel benchmark-panel">
+      <motion.section
+        className="evaluation-panel benchmark-panel"
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.22, ease: 'easeOut' }}
+      >
         <div className="eval-title">
           <div>
             <div className="panel-label">
@@ -390,6 +472,9 @@ export function EvaluationPage() {
               Runs dense, BM25, hybrid, and reranked retrieval on the same snapshot and reviewed
               query set.
             </p>
+            {report?.snapshot_id && (
+              <span className="snapshot-chip">Snapshot: {report.snapshot_id}</span>
+            )}
           </div>
           <button
             type="button"
@@ -415,28 +500,16 @@ export function EvaluationPage() {
             {job.snapshot_id && <code>{job.snapshot_id}</code>}
           </div>
         )}
-        <div className="benchmark-runs">
-          {report?.runs?.map((run) => (
-            <section className="benchmark-run" key={run.mode}>
-              <h3>{run.mode}</h3>
-              <div className="metric-grid">
-                {['recall@5', 'recall@10', 'mrr', 'ndcg@10'].map((metric) => (
-                  <div className="metric" key={metric}>
-                    <small>{metric.toUpperCase()}</small>
-                    <b>{run.metrics?.[metric] == null ? '—' : run.metrics[metric]?.toFixed(3)}</b>
-                  </div>
-                ))}
-              </div>
-              <small className="eligible-count">
-                {run.metrics?.eligible_queries ?? 0} judged queries in metric denominator
-              </small>
-            </section>
-          ))}
-        </div>
-        {!report?.runs?.length && (
+        {report?.runs?.length ? (
+          <BenchmarkVisualizer
+            runs={report.runs}
+            activeQueryId={selectedId}
+            onSelectQuery={handleInspectQuery}
+          />
+        ) : (
           <div className="eval-note">{coverage?.message ?? 'No benchmark has been run.'}</div>
         )}
-      </section>
+      </motion.section>
       <footer>
         <span>FINSIGHT EVALUATION</span>
         <span>Only completed human judgments enter relevance metrics</span>
