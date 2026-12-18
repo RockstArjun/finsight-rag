@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 116" width="100%" role="img" aria-label="FinSight Obsidian Color Palette">
+  <rect x="1" y="1" width="1198" height="114" rx="14" fill="#101211" stroke="#282e2a" stroke-width="2"/>
+  <g transform="translate(18, 16)">
+    <rect x="0" y="0" width="136" height="84" rx="10" fill="#161917" stroke="#282e2a" stroke-width="1"/>
+    <rect x="8" y="8" width="120" height="32" rx="6" fill="#101211" stroke="#282e2a" stroke-width="1"/>
+    <text x="10" y="57" fill="#eceee9" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="12" font-weight="600">Obsidian</text>
+    <text x="10" y="73" fill="#8b938d" font-family="DM Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">#101211</text>
+  </g>
+  <g transform="translate(164, 16)">
+    <rect x="0" y="0" width="136" height="84" rx="10" fill="#161917" stroke="#282e2a" stroke-width="1"/>
+    <rect x="8" y="8" width="120" height="32" rx="6" fill="#161917" stroke="#282e2a" stroke-width="1"/>
+    <text x="10" y="57" fill="#eceee9" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="12" font-weight="600">Surface</text>
+    <text x="10" y="73" fill="#8b938d" font-family="DM Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">#161917</text>
+  </g>
+  <g transform="translate(310, 16)">
+    <rect x="0" y="0" width="136" height="84" rx="10" fill="#161917" stroke="#282e2a" stroke-width="1"/>
+    <rect x="8" y="8" width="120" height="32" rx="6" fill="#282e2a" stroke="#282e2a" stroke-width="1"/>
+    <text x="10" y="57" fill="#eceee9" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="12" font-weight="600">Border</text>
+    <text x="10" y="73" fill="#8b938d" font-family="DM Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">#282e2a</text>
+  </g>
+  <g transform="translate(456, 16)">
+    <rect x="0" y="0" width="136" height="84" rx="10" fill="#161917" stroke="#282e2a" stroke-width="1"/>
+    <rect x="8" y="8" width="120" height="32" rx="6" fill="#eceee9" stroke="#282e2a" stroke-width="1"/>
+    <text x="10" y="57" fill="#eceee9" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="12" font-weight="600">Ivory Ink</text>
+    <text x="10" y="73" fill="#8b938d" font-family="DM Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">#eceee9</text>
+  </g>
+  <g transform="translate(602, 16)">
+    <rect x="0" y="0" width="136" height="84" rx="10" fill="#161917" stroke="#282e2a" stroke-width="1"/>
+    <rect x="8" y="8" width="120" height="32" rx="6" fill="#c3ed79" stroke="#282e2a" stroke-width="1"/>
+    <text x="10" y="57" fill="#eceee9" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="12" font-weight="600">Sage Lime</text>
+    <text x="10" y="73" fill="#8b938d" font-family="DM Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">#c3ed79</text>
+  </g>
+  <g transform="translate(748, 16)">
+    <rect x="0" y="0" width="136" height="84" rx="10" fill="#161917" stroke="#282e2a" stroke-width="1"/>
+    <rect x="8" y="8" width="120" height="32" rx="6" fill="#34d399" stroke="#282e2a" stroke-width="1"/>
+    <text x="10" y="57" fill="#eceee9" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="12" font-weight="600">GET / OK</text>
+    <text x="10" y="73" fill="#8b938d" font-family="DM Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">#34d399</text>
+  </g>
+  <g transform="translate(894, 16)">
+    <rect x="0" y="0" width="136" height="84" rx="10" fill="#161917" stroke="#282e2a" stroke-width="1"/>
+    <rect x="8" y="8" width="120" height="32" rx="6" fill="#fbbf24" stroke="#282e2a" stroke-width="1"/>
+    <text x="10" y="57" fill="#eceee9" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="12" font-weight="600">PUT / Warn</text>
+    <text x="10" y="73" fill="#8b938d" font-family="DM Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">#fbbf24</text>
+  </g>
+  <g transform="translate(1040, 16)">
+    <rect x="0" y="0" width="136" height="84" rx="10" fill="#161917" stroke="#282e2a" stroke-width="1"/>
+    <rect x="8" y="8" width="120" height="32" rx="6" fill="#f87171" stroke="#282e2a" stroke-width="1"/>
+    <text x="10" y="57" fill="#eceee9" font-family="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="12" font-weight="600">DELETE / Err</text>
+    <text x="10" y="73" fill="#8b938d" font-family="DM Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">#f87171</text>
+  </g>
+</svg>

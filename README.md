@@ -1,147 +1,295 @@
-# FinSight — Financial Research Intelligence Platform
+<p align="center">
+  <img src="docs/assets/readme-hero.svg" alt="FinSight — Financial Research Intelligence Platform" width="100%" />
+</p>
 
-FinSight is an evolving portfolio project for researching public-company filings with evidence-backed answers. The project is being developed in six staged modules, starting with retrieval quality and progressing toward provider reliability, controlled workflows, tenant security, observability, and deployment.
+<p align="center">
+  <img src="web/public/favicon.svg" alt="FinSight Icon" width="22" valign="middle" />&nbsp;&nbsp;
+  <a href="#complete-feature--learning-catalog"><img src="https://img.shields.io/badge/Modules-6%20%2F%206%20Complete-c3ed79?style=flat-square&labelColor=161917" alt="Modules 6/6 Complete" /></a>
+  <a href="#verified-quality--performance-scorecard"><img src="https://img.shields.io/badge/Backend%20Coverage-85.81%25-34d399?style=flat-square&labelColor=161917" alt="Backend Coverage 85.81%" /></a>
+  <a href="#verified-quality--performance-scorecard"><img src="https://img.shields.io/badge/Frontend%20Coverage-85.36%25-34d399?style=flat-square&labelColor=161917" alt="Frontend Coverage 85.36%" /></a>
+  <a href="#verified-quality--performance-scorecard"><img src="https://img.shields.io/badge/pip--audit%20%26%20Trivy-0%20CVEs-34d399?style=flat-square&labelColor=161917" alt="0 CVEs" /></a>
+  <a href="http://localhost:8001/docs"><img src="https://img.shields.io/badge/OpenAPI-3.1%20Obsidian-c3ed79?style=flat-square&labelColor=161917" alt="OpenAPI 3.1" /></a>
+  <a href="docs/THEME_WORKBOOK.md"><img src="https://img.shields.io/badge/Design%20System-FinSight%20Obsidian-fbbf24?style=flat-square&labelColor=161917" alt="FinSight Obsidian Design System" /></a>
+  <img src="https://img.shields.io/badge/Python-3.11%2B-60a5fa?style=flat-square&labelColor=161917" alt="Python 3.11+" />
+  <img src="https://img.shields.io/badge/React-19%20%2B%20TypeScript-60a5fa?style=flat-square&labelColor=161917" alt="React 19 + TypeScript" />
+</p>
 
-> **Current state:** Modules 1–5 are implemented on the current feature branch: retrieval workbench and evaluation (Module 1), local-first multi-provider AI gateway (Module 2), bounded agent runtime with PostgreSQL durable run storage (Module 3), multi-tenant enterprise authentication/RBAC/quotas/audit (Module 4), and end-to-end AI observability with tracing, citation validation, and alerting (Module 5). See [current state](docs/CURRENT_STATE.md) and the module-specific guides for limitations.
+<p align="center">
+  <a href="#system-architecture">Architecture</a> &middot;
+  <a href="#complete-feature--learning-catalog">Complete Feature Catalog</a> &middot;
+  <a href="#finsight-obsidian-design-system">Design System</a> &middot;
+  <a href="#quickstart--live-entry-points">Quickstart</a> &middot;
+  <a href="#verified-quality--performance-scorecard">Benchmarks &amp; Tests</a> &middot;
+  <a href="#documentation--learning-map">Docs &amp; Learning Map</a>
+</p>
 
-## Product goal
+---
 
-Help financial analysts find, compare, and calculate facts from company filings, while showing the evidence and calculation behind each answer. FinSight is an analyst research aid, not an investment adviser or an execution/trading system.
+**FinSight** is a staged, evidence-first financial research platform built across **six complete engineering modules**—progressing from hybrid SEC filing retrieval and human-reviewed benchmarking to a multi-provider SSE AI gateway, deterministic controlled agent runtime, multi-tenant enterprise authentication/RBAC, OpenTelemetry AI observability, and hardened cloud infrastructure with Terraform + Floci.
 
-Initial scope: public SEC filings for a curated company set. Private-document ingestion, real-time market data, production multi-tenant hosting, and investment recommendations are out of scope until explicitly specified.
+> **Product Scope:** FinSight helps financial analysts search, compare, calculate, and audit facts from public SEC filings (`10-K` / `10-Q`) and tenant-isolated private documents with verifiable citations. It is an analyst research workbench and engineering reference—not an investment adviser or execution/trading system. See [Current State](docs/CURRENT_STATE.md) for current verification notes and boundaries.
 
-## Six modules
+---
 
-1. [Advanced Retrieval Engine](docs/EXECUTION_PLAN.md#module-1--advanced-retrieval-engine)
-2. [Multi-Provider AI Gateway](docs/EXECUTION_PLAN.md#module-2--multi-provider-ai-gateway)
-3. [Controlled Agent Runtime](docs/EXECUTION_PLAN.md#module-3--controlled-agent-runtime)
-4. [Enterprise Backend](docs/EXECUTION_PLAN.md#module-4--enterprise-backend)
-5. [AI Observability](docs/EXECUTION_PLAN.md#module-5--ai-observability)
-6. [Production Infrastructure](docs/EXECUTION_PLAN.md#module-6--production-infrastructure)
+## System Architecture
 
-Each module has a problem statement, bounded scope, learning outcomes, and evidence of completion. Modules are sequential; we will not add infrastructure or agents without a product need and a way to evaluate the result.
+```mermaid
+flowchart LR
+    UI["React 19 Workbench<br/>(:5174 · FinSight Obsidian)"] -->|"Nginx SSE Proxy"| API["FastAPI Monolith (:8001)<br/>Correlation ID · Auth/RBAC · Rate Limit"]
 
-## Documentation
+    subgraph Core["Retrieval, Gateway & Agent Runtime"]
+      API --> RET["Hybrid Retriever + Reranker<br/>Qdrant (bge-m3) + BM25 JSON + bge-reranker"]
+      API --> GW["Multi-Provider LLM Gateway<br/>Ollama · OpenAI · Anthropic · Gemini"]
+      API --> AG["Controlled Agent Runtime<br/>Bounded Graph + Deterministic Calculators"]
+      API --> PORTAL["Developer Portals<br/>/docs · /redoc · /docs/theme"]
+    end
 
-- [Business and product requirements](docs/PRODUCT_REQUIREMENTS.md)
-- [Execution plan and module acceptance criteria](docs/EXECUTION_PLAN.md)
-- [Module 1 detailed retrieval plan](docs/modules/MODULE_1_ADVANCED_RETRIEVAL.md)
-- [Module 2 gateway plan and implementation](docs/modules/MODULE_2_MULTI_PROVIDER_GATEWAY.md)
-- [Module 3 controlled agent runtime](docs/modules/MODULE_3_CONTROLLED_AGENT_RUNTIME.md)
-- [Module 4 enterprise backend](docs/modules/MODULE_4_ENTERPRISE_BACKEND.md)
-- [Module 5 AI observability](docs/modules/MODULE_5_AI_OBSERVABILITY.md)
-- [Module 3 feature specification](specs/004-controlled-agent-runtime/spec.md)
-- [Module 4 feature specification](specs/005-enterprise-backend/spec.md)
-- [Module 5 feature specification](specs/006-ai-observability/spec.md)
-- [Current implementation assessment](docs/CURRENT_STATE.md)
-- [CI, pull request, and branch rules guide](docs/CI_AND_PULL_REQUESTS.md)
-- [Industry landscape](docs/INDUSTRY_LANDSCAPE.md)
-- [Portfolio and public showcase plan](docs/PORTFOLIO_SHOWCASE_PLAN.md)
-- [Target architecture and repository structure](docs/ARCHITECTURE.md)
-- [Architecture decision records](docs/adr/README.md)
-- [Project blueprint](PROJECT_BLUEPRINT.md)
-- [Agent workflow specification](AGENT_SPECIFICATIONS.md) (design intent; see current-state notes for implementation status)
+    subgraph Data["State, Async Workers & Observability"]
+      API --> PG[("PostgreSQL (finsight)<br/>11 Tables + schema_migrations")]
+      API --> REDIS[("Redis Queue & Rate Limit<br/>RQ Background Worker")]
+      AG --> REDIS
+      API --> OTEL["OTel Collector (:4318) -> Jaeger (:16686)<br/>+ TraceRecorder + SLA Alerts"]
+    end
 
-## Repository structure
+    subgraph Cloud["Cloud / Floci Provisioning (Terraform)"]
+      TF["infra/terraform"] --> SM["Secrets Manager (finsight/app)"]
+      TF --> S3["S3 Artifacts & Backups (pg_dump SHA-256)"]
+      TF --> RDS["RDS Postgres (:7001) + ElastiCache Redis (:6380)"]
+    end
 
-The current tree is documented separately from the proposed target tree in [Architecture](docs/ARCHITECTURE.md). The target is a modular monolith with a separate worker process when asynchronous ingestion is justified; it is not a commitment to microservices or Kubernetes.
-
-## Development
-
-The run and verification commands below match the current code. Do not treat the application as production-ready or use real sensitive customer documents yet.
-
-## Run the full app locally with Docker
-
-Docker Compose runs the React frontend, FastAPI backend, and Qdrant locally. On macOS, Ollama can stay installed on the host; the API container reaches it through `host.docker.internal`. Keep Docker Desktop and Ollama running.
-
-```bash
-# Build the frontend and API images, then start all services
-docker compose up --build -d
-
-# Check service status and follow backend startup
-docker compose ps
-docker compose logs -f api
+    SM -.->|"Startup Secret Injection"| API
 ```
 
-Open the Docker workbench at <http://localhost:5174>. The API docs are at <http://localhost:8001/docs>, and Qdrant's dashboard is at <http://localhost:6333/dashboard>. The Docker frontend and API use host ports 5174 and 8001 to avoid clashing with existing native development servers on ports 5173 and 8000. The containers publish ports only on your local machine. Stop the app with `docker compose down`; Qdrant data and downloaded reranker files are kept in persistent local volumes.
+---
 
-The API defaults to the validated `finsight_filings_module1_v2` Qdrant collection and matching `data/processed/bm25_index.module1-v2.json` snapshot (11,712 aligned evidence records). Set `DOCKER_QDRANT_COLLECTION` only when intentionally selecting another collection, and update `BM25_INDEX_PATH` in Compose to its matching snapshot. Ensure the collection and snapshot exist locally, and that Ollama has the embedding model named by `EMBEDDING_MODEL` (default: `bge-m3`). If Ollama uses a different host address, set `DOCKER_OLLAMA_BASE_URL` in `.env`. To persist Module 3 agent runs across container restarts, set `DOCKER_AGENT_RUN_DATABASE_URL` in `.env` (for example pointing to PostgreSQL on the macOS host via `host.docker.internal`); leaving it empty keeps runs in process-local memory. The first image build and first reranker use can take several minutes. For a clean clone, prepare the corpus and matching BM25 snapshot before starting the API.
+## Complete Feature & Learning Catalog
 
-## Guiding principles
+Every component below is implemented in code with typed contracts, automated tests, and dedicated module docs—organized by engineering discipline so learners and reviewers can trace how each capability works end-to-end.
 
-- Evidence before confident answers; abstain when sources are insufficient.
-- Deterministic code for arithmetic, access control, and citation validation.
-- Measure retrieval and answer quality on versioned, reviewed examples.
-- Treat filing text and model output as untrusted input.
-- Keep provider and storage integrations behind replaceable interfaces.
-- Document tradeoffs and limitations instead of claiming production readiness.
+### 1. Retrieval, Ingestion & Evaluation Engine (Module 1)
 
-## Retrieval Lab (Module 1)
+| Capability | What Was Built & What You Can Study | Key Files |
+|---|---|---|
+| **SEC EDGAR Loaders & Chunking** | HTML/XBRL filing loaders with separate `ProseChunker` (`tiktoken`-aware token bounds) and financial `TableChunker` so financial statement tables are never split mid-row. | [loaders.py](src/finsight/ingestion/loaders.py), [chunkers.py](src/finsight/ingestion/chunkers.py), [pipeline.py](src/finsight/ingestion/pipeline.py) |
+| **Dense + Versioned BM25 Indexing** | `bge-m3` (`1024`-dim) embeddings in Qdrant (`v1.18.2`) paired with a versioned, zero-pickle JSON BM25 snapshot (`11,712` aligned chunks in `finsight_filings_module1_v2`). | [embeddings.py](src/finsight/indexing/embeddings.py), [vectorstore.py](src/finsight/indexing/vectorstore.py), [bm25_index.py](src/finsight/indexing/bm25_index.py) |
+| **Corpus Alignment Verification** | Startup and CLI integrity validation ensuring Qdrant vector IDs and BM25 document IDs stay 1:1 synchronized via deterministic `snapshot_id` checksums. | [validate_corpus.py](scripts/validate_corpus.py), [build_bm25.py](scripts/build_bm25.py) |
+| **4-Mode Retrieval Pipeline** | Switch per query between **Dense** semantic search, **Sparse** BM25 lexical matching, **Hybrid** Reciprocal Rank Fusion (RRF), and **Reranked** (`BAAI/bge-reranker-v2-m3`). | [hybrid_retriever.py](src/finsight/retrieval/hybrid_retriever.py), [reranker.py](src/finsight/retrieval/reranker.py) |
+| **Entity Extraction & Filters** | Query-driven ticker/year metadata extraction combined with strict filter pushdown (`ticker`, `form`, `fiscal_year`, `fiscal_period`, `section`, `filed_after`) and **adjacent parent-context expansion**. | [entity_extraction.py](src/finsight/retrieval/entity_extraction.py), [filters.py](src/finsight/retrieval/filters.py) |
+| **Retrieval Benchmark Metrics** | Deterministic evaluation metrics (**Recall@5**, **Recall@10**, **MRR**, **NDCG@10**) across 13 curated financial benchmark queries (`219` verified passage judgments, zero draft pollution). | [metrics.py](src/finsight/evaluation/metrics.py), [runner.py](src/finsight/evaluation/runner.py), [run_eval.py](scripts/run_eval.py) |
+| **Human Evidence Review Workbench** | Interactive React **Retrieval Lab** and **Evaluation Review** tabs to compare strategies side-by-side, inspect adjacent chunks, grade evidence (`0–3`), mark `reviewed_no_relevant`, and launch evaluation jobs. | [review.py](src/finsight/evaluation/review.py), [RetrievalPage.tsx](web/src/features/retrieval/RetrievalPage.tsx), [EvaluationPage.tsx](web/src/features/evaluation/EvaluationPage.tsx) |
 
-The browser workbench is in `web/` (React + TypeScript), and the retrieval API is FastAPI under `/api/v1`.
+---
+
+### 2. Multi-Provider AI Gateway (Module 2)
+
+| Capability | What Was Built & What You Can Study | Key Files |
+|---|---|---|
+| **Local-First Provider Adapters** | Unified interface across **Ollama** (local default, MLX/CPU compatible), **OpenAI**, **Anthropic**, and **Google Gemini** behind replaceable provider classes. | [ollama.py](src/finsight/llm/providers/ollama.py), [openai.py](src/finsight/llm/providers/openai.py), [anthropic.py](src/finsight/llm/providers/anthropic.py), [gemini.py](src/finsight/llm/providers/gemini.py) |
+| **SSE Grounded Streaming** | `POST /api/v1/gateway/chat/stream` retrieves ranked evidence first and emits real-time `text/event-stream` JSON frames (`evidence`, `delta`, `citations`, `done`, `error`) with inline `[chunk_id]` attribution and client cancellation. | [gateway.py](src/finsight/llm/gateway.py), [routes.py](src/finsight/api/routes.py), [AiGatewayPage.tsx](web/src/features/ai-gateway/AiGatewayPage.tsx) |
+| **Retries & Automatic Fallback** | Configurable retry budget (`AI_MAX_ATTEMPTS`) and automatic failover to `AI_FALLBACK_PROVIDER`, propagating categorized errors (`ErrorCategory`) and attempt traces. | [gateway.py](src/finsight/llm/gateway.py), [types.py](src/finsight/llm/types.py), [compat.py](src/finsight/llm/compat.py) |
+| **Safe Catalog & Usage Pricing** | `GET /api/v1/gateway/providers` reports live credential readiness without ever exposing API secrets; per-model token pricing calculated from YAML specs with explicit `UsageProvenance`. | [config.py](src/finsight/llm/config.py), [pricing.py](src/finsight/llm/pricing.py), [pricing.yaml](configs/pricing.yaml) |
+
+---
+
+### 3. Controlled Agent Runtime (Module 3)
+
+| Capability | What Was Built & What You Can Study | Key Files |
+|---|---|---|
+| **Bounded Financial Workflows** | Supports read-only `research` and multi-entity `comparison` runs (`POST /api/v1/agents/runs`) with strict caps on scopes (`<= 4`), top-k passages (`<= 8`), steps (`<= 12`), and wall-clock deadline. | [engine.py](src/finsight/runtime/engine.py), [schemas.py](src/finsight/api/schemas.py), [AgentRuntimePage.tsx](web/src/features/agent-runtime/AgentRuntimePage.tsx) |
+| **Explicit State Machine & Cancellation** | Enforces legal state transitions (`queued -> running -> retrieving -> synthesizing -> completed / failed / cancelled`) with safe cooperative cancellation at every step and blocked LLM wait. | [engine.py](src/finsight/runtime/engine.py), [errors.py](src/finsight/runtime/errors.py) |
+| **Deterministic Tool Allowlist** | Model cannot invent or mutate tools: server policy permits only filing retrieval and audited Python arithmetic tools (`calculate_growth_rate`, `calculate_margin`, `citation_formatter`). | [financial_calculator.py](src/finsight/tools/financial_calculator.py), [citation_formatter.py](src/finsight/tools/citation_formatter.py) |
+| **Idempotency & Durable Storage** | Required `Idempotency-Key` header prevents duplicate execution on client retries; runs persist across restarts in PostgreSQL (`agent_runs`) or memory when unconfigured. | [postgres_store.py](src/finsight/runtime/postgres_store.py), [services.py](src/finsight/api/services.py) |
+
+---
+
+### 4. Enterprise Auth, RBAC, Multi-Tenancy & Governance (Module 4)
+
+| Capability | What Was Built & What You Can Study | Key Files |
+|---|---|---|
+| **Opt-In Multi-Tenant Auth (`AUTH_ENABLED`)** | Supports seamless unauthenticated local dev mode (`false`) or strict fail-closed enterprise mode (`true`) requiring signed credentials on every `/api/v1/*` route (except `/health` and `/auth/login`). | [auth.py](src/finsight/api/auth.py), [service.py](src/finsight/enterprise/service.py) |
+| **JWT Bearer & Password Hashing** | Email/password sign-in (`POST /api/v1/auth/login`) with salted cryptographic password hashes, HMAC-SHA256 JWT issuance (`AUTH_JWT_TTL_SECONDS`), and `/auth/me` session verification. | [security.py](src/finsight/enterprise/security.py), [LoginPage.tsx](web/src/features/auth/LoginPage.tsx) |
+| **Scoped API Keys Lifecycle** | Provision `fs_live_...` keys (`POST /api/v1/admin/keys`), verify via SHA-256 hash lookup (`X-API-Key`), enforce optional expiry dates, **rotate atomically** (`/rotate`), and **revoke immediately** (`/revoke`). | [security.py](src/finsight/enterprise/security.py), [postgres_store.py](src/finsight/enterprise/postgres_store.py) |
+| **3-Role RBAC (`viewer` / `analyst` / `admin`)** | Granular permission checks enforced server-side on every endpoint across 16 distinct scopes (matrix below). | [security.py](src/finsight/enterprise/security.py), [routes.py](src/finsight/api/routes.py) |
+| **Private Tenant Document Isolation** | Organizations upload private filings/memos indexed into Qdrant & BM25 tagged by `org_id`—returned in search/chat/agents **only** to their owning org alongside the shared public SEC corpus (`delete` removes chunks atomically). | [chunking.py](src/finsight/enterprise/chunking.py), [services.py](src/finsight/api/services.py) |
+| **Daily Org Quotas & HTTP 429** | Enforces configurable UTC-daily limits (`daily_retrieval_limit`, `daily_chat_limit`, `daily_agent_run_limit`) before execution (including pre-SSE checks) and manages run retention purges. | [postgres_store.py](src/finsight/enterprise/postgres_store.py), [routes.py](src/finsight/api/routes.py) |
+| **Sanitized Audit Log & CLI Bootstrap** | Records every auth, key, document, quota, and purge event in `audit_events` with automatic secret/token redaction; includes idempotent tenant bootstrapper (`bootstrap_enterprise.py`) + **Workspace Admin** React console. | [bootstrap_enterprise.py](scripts/bootstrap_enterprise.py), [AdminPage.tsx](web/src/features/admin/AdminPage.tsx) |
+
+<details>
+<summary><strong>Inspect FinSight 3-Role RBAC Permission Matrix</strong></summary>
+
+| Role | Granted Capabilities |
+|---|---|
+| **`viewer`** | Retrieval search (`retrieval:read`), evaluation read (`evaluation:read`), LLM catalog read (`gateway:read`), agent run read (`agents:read`), private document listing (`documents:read`) |
+| **`analyst`** | All `viewer` permissions **+** SSE AI research chat (`gateway:chat`), agent run creation & cancellation (`agents:write`), evaluation judgments & runs (`evaluation:write`), private document upload (`documents:write`), trace/SLA dashboard read (`observability:read`) |
+| **`admin`** | All `analyst` permissions **+** private document deletion (`documents:delete`), API key provisioning/rotation/revocation (`admin:keys`), org quota updates (`admin:quotas`), agent run purge (`admin:runs_purge`), audit log inspection (`admin:audit`), alert threshold & telemetry purge management (`observability:manage`) |
+
+</details>
+
+---
+
+### 5. AI Observability, Tracing & Citation Quality (Module 5)
+
+| Capability | What Was Built & What You Can Study | Key Files |
+|---|---|---|
+| **Correlation ID Propagation** | HTTP middleware propagates caller `X-Correlation-ID` / `X-Request-ID` or assigns a unique ID across logs, traces, error responses, and response headers. | [main.py](src/finsight/api/main.py), [context.py](src/finsight/observability/context.py) |
+| **Nested Span TraceRecorder & OTLP** | Records hierarchical spans (API, retrieval, rerank, LLM attempt, provider fallback, calculator tool, citation validation) persisted to Postgres and optionally exported best-effort over OTLP HTTP (`/v1/traces`) + downloadable per trace (`/otlp`). | [context.py](src/finsight/observability/context.py), [postgres_store.py](src/finsight/observability/postgres_store.py) |
+| **Deterministic Citation Validation** | Post-generation parser (`validate_citations`) checks every `[chunk_id]` reference against actually retrieved context, computing exact citation coverage `%` and flagging hallucinated IDs. | [citation_validator.py](src/finsight/observability/citation_validator.py) |
+| **PII Redaction & Query Fingerprints** | Scrubs Bearer tokens, API keys, passwords, emails, and DSNs from span attributes while computing non-reversible query fingerprints (`redaction.py`). | [redaction.py](src/finsight/observability/redaction.py), [models.py](src/finsight/observability/models.py) |
+| **SLA Alerts & Observability UI** | Computes P50/P95 latency, error rate, fallback rate, token spend, and citation coverage per tenant; evaluates warning/critical alerts against mutable org thresholds rendered in React with a trace waterfall inspector. | [service.py](src/finsight/observability/service.py), [ObservabilityPage.tsx](web/src/features/observability/ObservabilityPage.tsx) |
+
+---
+
+### 6. Production Infrastructure, Cloud IaC & DevSecOps (Module 6)
+
+| Capability | What Was Built & What You Can Study | Key Files |
+|---|---|---|
+| **Supply-Chain & Image Hardening** | Universal `uv` lockfiles (`requirements.lock`, `requirements-api.lock` using CPU-only PyTorch with zero CUDA bloat), non-root UID `10001` slim images, SHA-256 digest-pinned base images, `pip uninstall -y pip`, `pip-audit`, and Trivy CI gates (`0` fixable CVEs). | [Dockerfile](Dockerfile), [web/Dockerfile](web/Dockerfile), [.github/workflows/ci.yml](.github/workflows/ci.yml), [pyproject.toml](pyproject.toml) |
+| **Versioned SQL Migrations** | Forward-only `schema_migrations` tracker with SHA-256 checksum verification (`scripts/migrate.py` / `make migrate`), initializing all 11 baseline tables cleanly in a single PostgreSQL database (`finsight`). | [runner.py](src/finsight/migrations/runner.py), [0001_baseline.sql](src/finsight/migrations/sql/0001_baseline.sql), [migrate.py](scripts/migrate.py) |
+| **Redis + RQ Async Worker Pool** | Offloads document ingestion and agent runs (`JOB_BACKEND=redis`) to a dedicated worker container (`finsight-worker`), with automatic inline thread-pool fallback when `JOB_BACKEND=inline`. | [queue.py](src/finsight/jobs/queue.py), [tasks.py](src/finsight/jobs/tasks.py), [worker.py](src/finsight/jobs/worker.py) |
+| **Shared Rate Limiting (`429`)** | Per-principal (`finsight:rl:{org}:{actor}:{window}`) and anonymous login fixed-window limiter supporting `off`, `memory`, or `redis`, emitting standard `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `Retry-After` headers. | [rate_limit.py](src/finsight/api/rate_limit.py) |
+| **Telemetry Collector + Jaeger** | `--profile observability` wires OpenTelemetry Collector (`4318`) forwarding OTLP spans directly into Jaeger all-in-one UI (`16686`). | [otel-collector.yaml](ops/otel-collector.yaml), [docker-compose.yml](docker-compose.yml) |
+| **AWS / Floci Terraform IaC & Secrets** | Modular Terraform (`infra/terraform/`) provisioning S3 artifacts/backups buckets, Secrets Manager (`finsight/app`), RDS Postgres, and ElastiCache Redis—loaded on API startup via `load_startup_secrets()` and verified live on Floci (`--profile cloud`). | [secrets.py](src/finsight/config/secrets.py), [infra/terraform/rds.tf](infra/terraform/rds.tf), [infra/terraform/secrets.tf](infra/terraform/secrets.tf), [floci.tfvars](infra/terraform/envs/floci.tfvars) |
+| **S3 Backups, k6 Benchmarks & Runbooks** | Encrypted/compressed `pg_dump` -> S3 upload with SHA-256 verification and PG 16/18 normalized restore (`ops/backup/`); `k6` load suite (`health`, `retrieval`, `agent_run`, `chat`); and 4 production runbooks (`deploy`, `rollback`, `backup-restore`, `secret-rotation`). | [s3_backup.py](ops/backup/s3_backup.py), [loadtest/k6/retrieval.js](loadtest/k6/retrieval.js), [LOAD_TEST_REPORT.md](docs/benchmarks/LOAD_TEST_REPORT.md), [deploy.md](docs/runbooks/deploy.md) |
+| **Resilient One-Command Lifecycle** | `npm run up` / `up:local` / `up:build` / `down` / `down:deep` automate Docker startup, stale container cleanup, `.env` resolution, Floci Terraform provisioning, SQL migrations, idempotent auth bootstrap, and cache reclamation with multi-stage fallbacks. | [stack_up.sh](scripts/stack_up.sh), [stack_down.sh](scripts/stack_down.sh), [package.json](package.json) |
+
+---
+
+### 7. Developer Portals & Shared Design System
+
+| Capability | What Was Built & What You Can Study | Key Files |
+|---|---|---|
+| **Enterprise Swagger UI (`/docs`)** | Custom FinSight Obsidian theme matching the React UI, persistent **Authorize** dialog for `BearerAuth` (JWT) + `ApiKeyAuth` (`X-API-Key`), hidden duplicate auth headers, realistic financial examples, standard error schemas, and request snippets. | [openapi.py](src/finsight/api/openapi.py), [schemas.py](src/finsight/api/schemas.py) |
+| **3-Column ReDoc (`/redoc`)** | Branded three-panel API reference grouping all 9 domain tags into `Platform & Access`, `Intelligence & Retrieval`, and `Governance & Telemetry` via `x-tagGroups`. | [openapi.py](src/finsight/api/openapi.py), [auth.py](src/finsight/api/auth.py) |
+| **Interactive Theme Workbook (`/docs/theme`)** | Live rendered design-system specification displaying every color swatch, typography specimen, HTTP method pill, and CSS custom property served directly from `configs/theme.json`. | [theme.py](src/finsight/api/theme.py), [theme.json](configs/theme.json) |
+
+---
+
+## FinSight Obsidian Design System
+
+A single canonical token file ([theme.json](configs/theme.json)) drives **both** the React Workbench and the backend Swagger UI / ReDoc / Theme Workbook / README visuals, guarded by automated drift tests ([test_theme_workbook.py](tests/unit/test_theme_workbook.py)).
+
+<p align="center">
+  <img src="docs/assets/theme-strip.svg" alt="FinSight Obsidian Color Palette" width="100%" />
+</p>
+
+- **Typography Stack:** `Manrope` (geometric display headings) &middot; `DM Sans` (`14px` body & dense analytical controls) &middot; `DM Mono` (financial telemetry, tickers, HTTP verbs, and JSON payloads).
+- **Sync Workflow:** Edit [theme.json](configs/theme.json) and run `npm run theme:sync` (backed by [sync_theme.py](scripts/sync_theme.py)) to regenerate [tokens.css](web/src/theme/tokens.css), [favicon.svg](web/public/favicon.svg), [readme-hero.svg](docs/assets/readme-hero.svg), and [theme-strip.svg](docs/assets/theme-strip.svg). See the full [Theme Workbook guide](docs/THEME_WORKBOOK.md).
+
+---
+
+## Quickstart & Live Entry Points
+
+### Option A — Full Cloud/Observability Stack via One Command (Recommended)
+
+Requires Docker Desktop (with Ollama running on the host if using local LLM/embedding inference).
 
 ```bash
-# Terminal 1: local API
-uvicorn finsight.api.main:app --reload --app-dir src
+# 1. Configure your .env (copy from .env.example; set AUTH_ENABLED=true & AUTH_JWT_SECRET to enable enterprise login)
+cp .env.example .env
 
-# Terminal 2: web app
+# 2. Bring up Floci (AWS S3/Secrets/RDS/ElastiCache) + Terraform + Migrations + Auth Bootstrap + RQ Worker + Jaeger + OTel + Qdrant + API + Web
+npm run up
+
+# Rebuild API, Worker & Web images after local edits and start
+npm run up:build
+
+# Lightweight 3-container mode (Qdrant + API + Web only)
+npm run up:local
+
+# Clean teardown + reclaim Docker build cache & dangling images
+npm run down
+# Deep teardown (also removes unused images; preserves ./data/qdrant_storage & host Postgres)
+npm run down:deep
+```
+
+### Option B — Native Backend & Frontend Development
+
+```bash
+# Apply SQL migrations to local PostgreSQL (single `finsight` database)
+PYTHONPATH=src .venv/bin/python scripts/migrate.py up
+
+# Terminal 1: FastAPI backend (:8000)
+PYTHONPATH=src .venv/bin/uvicorn finsight.api.main:app --reload --app-dir src
+
+# Terminal 2: React Vite frontend (:5173)
 cd web && npm install && npm run dev
+
+# Terminal 3 (optional): RQ background worker when JOB_BACKEND=redis
+PYTHONPATH=src .venv/bin/python -m finsight.jobs.worker
 ```
 
-Set `QDRANT_URL`, `QDRANT_COLLECTION`, and `OLLAMA_BASE_URL` in `.env` as needed. The API lazily opens Qdrant and the versioned JSON BM25 snapshot at `BM25_INDEX_PATH` (default `data/processed/bm25_index.json`). If the sparse snapshot is missing, it is built from the configured Qdrant collection; it does not load legacy pickle files. Set `VITE_PROXY_TARGET` to change the Vite `/api` proxy target. `CORS_ORIGINS` configures allowed browser origins for a deployed API.
+<details>
+<summary><strong>Corpus Preparation, Seed Tenant Bootstrap & Backup Commands</strong></summary>
 
 ```bash
-# Build sparse corpus and validate alignment before using hybrid mode
-python scripts/build_bm25.py --collection finsight_filings --output data/processed/bm25_index.json
-python scripts/validate_corpus.py --collection finsight_filings --bm25 data/processed/bm25_index.json
+# Prepare sparse BM25 index & validate Qdrant alignment
+python scripts/build_bm25.py --collection finsight_filings_module1_v2 --output data/processed/bm25_index.module1-v2.json
+python scripts/validate_corpus.py --collection finsight_filings_module1_v2 --bm25 data/processed/bm25_index.module1-v2.json
 
-# Retrieval-only benchmark (does not call a generator)
+# Run 4-mode retrieval benchmark (dense, sparse, hybrid, reranked)
 python scripts/run_eval.py --dataset data/evaluation/queries.jsonl --output data/evaluation/reports/latest.json
 
-# Verification
-PYTHONPATH=src pytest -q tests/unit
-cd web && npm test && npm run typecheck && npm run build
+# Seed initial organization & RBAC users in PostgreSQL
+PYTHONPATH=src .venv/bin/python scripts/bootstrap_enterprise.py \
+  --org-slug acme --org-name "Acme Capital" \
+  --admin-email admin@acme.com --admin-password "..." \
+  --create-api-key ci-runner
+
+# Synchronize FinSight Obsidian theme assets across backend, frontend & README
+npm run theme:sync
 ```
 
-All 13 seed queries in `data/evaluation/queries.jsonl` now have passage-verified 0–3 evidence judgments (11 `reviewed_evidence`, 2 `reviewed_no_relevant`) and a 4-mode benchmark report under `data/evaluation/reports/latest.json`. Open the **Evaluation** tab to audit or revise labels, complete reviews, and rerun dense, BM25, hybrid, and reranked benchmarks against the active snapshot. Drafts remain excluded from qrels. See [Module 1 benchmark results and error analysis](docs/modules/MODULE_1_ADVANCED_RETRIEVAL.md#14-judged-retrieval-benchmark-and-error-analysis--2026-12-18).
+</details>
 
-## AI Gateway (Module 2)
+### Live Service Entry Points (`npm run up`)
 
-Existing generation scripts use the shared chat gateway. Ollama remains the default; cloud providers are opt-in and require their own API key and provider SDK extra. To use a cloud provider, install its extra (for example `pip install -e '.[openai]'`), set `AI_DEFAULT_PROVIDER`, the provider model variable, and the matching API key environment variable. See [Module 2 setup, design, tests, and limits](docs/modules/MODULE_2_MULTI_PROVIDER_GATEWAY.md). The unit suite uses fake clients and does not send prompts to cloud services.
+| Service | URL | Notes |
+|---|---|---|
+| **FinSight Workbench (React UI)** | <http://localhost:5174> | Nginx + SSE-ready proxy (`5173` for native `vite dev`) |
+| **Swagger UI** | <http://localhost:8001/docs> | FinSight Obsidian OpenAPI 3.1 console (`BearerAuth` + `ApiKeyAuth`) |
+| **ReDoc API Reference** | <http://localhost:8001/redoc> | 3-column dark specification grouped by domain |
+| **Theme Workbook (Live)** | <http://localhost:8001/docs/theme> | Interactive palette, typography, badge & CSS token inspector |
+| **Qdrant Dashboard** | <http://localhost:6333/dashboard> | Vector collection browser (`11,712` indexed chunks) |
+| **Jaeger Distributed Traces** | <http://localhost:16686> | Live OTLP span inspection fed by OTel Collector (`4318`) |
+| **Floci AWS Emulator** | <http://localhost:4566/_floci/health> | Local S3, Secrets Manager, RDS Postgres (`:7001`), Valkey Redis (`:6380`) |
 
-Open the **AI Gateway** tab to select a configured provider/model, retrieval strategy, and optional ticker filter. The response streams from the API and displays its supporting evidence and request metadata. Configure Ollama on the host (or set the Compose Ollama URL) and pull the chat model before use. Cloud credentials are provided through the API environment; the UI does not display secret values.
+---
 
-### Verification and coverage
+## Verified Quality & Performance Scorecard
 
-Run backend tests and branch-aware coverage from the repository root. Run the frontend unit suite, coverage, formatting, lint, type check, and production build from `web/`:
+| Verification Suite | Scope | Latest Verified Result |
+|---|---|---|
+| **Backend Unit & Security (`pytest`)** | All unit + RBAC/tenant/rate-limit security suites | **219 passed, 13 skipped** &middot; **85.81%** branch-aware coverage (gate: `75.0%`) |
+| **Live PostgreSQL Integration** | `agent_runs`, `enterprise`, `observability`, `migrations` | **5 passed** against single `finsight` DB (`11` tables, clean teardown) |
+| **Frontend (`web/`)** | Prettier, Vitest coverage, `tsc -b`, Oxlint, Vite build | **10 files / 28 tests passed** &middot; **85.36% lines**, **83.07% stmts**, `0` lint/TS errors |
+| **Security & Supply Chain** | `ruff check`, `pip-audit --no-deps`, Trivy FS & Docker images | **0** Ruff errors &middot; **0** Python CVEs &middot; **0** fixable `HIGH`/`CRITICAL` container CVEs |
+| **k6 Load Benchmarks** | `k6 v0.57.0` on Apple M2 (`16 GiB`) | `health`: **547.56 req/s** (`p95=25.15 ms`, `0%` err) &middot; `retrieval`: **15.96 req/s** (`p95=167.63 ms`, `0%` err) &middot; `agent_run`: **4/4** passed |
+| **Module 1 4-Mode Benchmark** | `13` reviewed queries, `219` passage qrels (`0` errors) | `dense` Recall@10 **0.7267** &middot; `reranked` MRR **0.7857** &middot; `hybrid` MRR **0.6768** |
 
 ```bash
+# Run full backend & frontend verification locally
 make test-coverage
-cd web
-npm ci
-npm run format:check
-npm run test:coverage
-npm run typecheck
-npm run lint
-npm run build
+cd web && npm ci && npm run format:check && npm run test:coverage && npm run typecheck && npm run lint && npm run build
 ```
 
-`web` coverage thresholds are 75% lines, 75% statements, 65% branches, and 60% functions. The API and UI are also exercised together in the local Docker setup above.
+---
 
-## Controlled Agent Runtime (Module 3)
+## Documentation & Learning Map
 
-The Agent Runtime tab offers read-only financial research and filing comparison. It records each run's trace, retrieved evidence, deterministic calculation results, and grounded response. Server-side policy allows only filing retrieval and the named calculator tools; the model cannot add tools. Runs have limits on scopes, passages, steps, and execution time.
+| Category | Document | Focus |
+|---|---|---|
+| **Overview & Status** | [Current State](docs/CURRENT_STATE.md) &middot; [Execution Plan](docs/EXECUTION_PLAN.md) &middot; [Product Requirements](docs/PRODUCT_REQUIREMENTS.md) &middot; [Architecture](docs/ARCHITECTURE.md) | Live status, roadmap, and modular-monolith design |
+| **Module Deep Dives** | [Module 1: Retrieval](docs/modules/MODULE_1_ADVANCED_RETRIEVAL.md) &middot; [Module 2: AI Gateway](docs/modules/MODULE_2_MULTI_PROVIDER_GATEWAY.md) &middot; [Module 3: Agents](docs/modules/MODULE_3_CONTROLLED_AGENT_RUNTIME.md) &middot; [Module 4: Enterprise](docs/modules/MODULE_4_ENTERPRISE_BACKEND.md) &middot; [Module 5: Observability](docs/modules/MODULE_5_AI_OBSERVABILITY.md) &middot; [Module 6: Prod Infra](docs/modules/MODULE_6_PRODUCTION_INFRASTRUCTURE.md) | Implementation walkthroughs, tradeoffs, and verification per stage |
+| **Spec Kit Specifications** | [004 Agent Runtime](specs/004-controlled-agent-runtime/spec.md) &middot; [005 Enterprise](specs/005-enterprise-backend/spec.md) &middot; [006 Observability](specs/006-ai-observability/spec.md) &middot; [007 Prod Infra](specs/007-production-infrastructure/spec.md) | Formal feature specs, contracts, data models, and quickstarts |
+| **Design, Ops & ADRs** | [Theme Workbook](docs/THEME_WORKBOOK.md) &middot; [Load Test Report](docs/benchmarks/LOAD_TEST_REPORT.md) &middot; [CI & PR Rules](docs/CI_AND_PULL_REQUESTS.md) &middot; [ADRs](docs/adr/README.md) | Design system, k6 benchmarks, branch policies, and architecture decisions |
+| **Production Runbooks** | [Deploy](docs/runbooks/deploy.md) &middot; [Rollback](docs/runbooks/rollback.md) &middot; [Backup & Restore](docs/runbooks/backup-restore.md) &middot; [Secret Rotation](docs/runbooks/secret-rotation.md) | Operational procedures for Compose, migrations, and S3 recovery |
 
-For durable run history and idempotency across API restarts, set `AGENT_RUN_DATABASE_URL` for native runs (or `DOCKER_AGENT_RUN_DATABASE_URL` for Docker Compose) to a PostgreSQL database URL; leaving it empty keeps runs in process-local memory. See the [Module 3 guide](docs/modules/MODULE_3_CONTROLLED_AGENT_RUNTIME.md) and Spec Kit documents ([spec](specs/004-controlled-agent-runtime/spec.md), [plan](specs/004-controlled-agent-runtime/plan.md), [data model](specs/004-controlled-agent-runtime/data-model.md), [research](specs/004-controlled-agent-runtime/research.md), [quickstart](specs/004-controlled-agent-runtime/quickstart.md)) for behavior and current limitations.
+---
 
-## Enterprise Backend (Module 4)
+## Guiding Principles
 
-Module 4 adds optional opt-in multi-tenant authentication (`AUTH_ENABLED=true`), RBAC (`viewer`, `analyst`, `admin`), API keys, private tenant document ownership alongside the shared public SEC corpus, daily org quotas (`retrieval`, `chat`, `agent_run`), org-scoped agent runs & retention purging, sanitized audit logging, and the React Sign-in + Workspace Admin panels. All PostgreSQL tables live in the single `finsight` database (`ENTERPRISE_DATABASE_URL`, falling back to `AGENT_RUN_DATABASE_URL`).
-
-See [Module 4 Enterprise Backend](docs/modules/MODULE_4_ENTERPRISE_BACKEND.md) and `scripts/bootstrap_enterprise.py` to seed an organization and initial credentials.
-
-## AI Observability (Module 5)
-
-Module 5 adds end-to-end W3C/OTLP-compatible tracing across API requests (`X-Correlation-ID`), retrieval, reranking, agent transitions, provider fallback attempts, and citation validation (`validate_citations`). Telemetry traces, spans, and per-org alert rules persist in the single `finsight` PostgreSQL database (`OBSERVABILITY_DATABASE_URL`, falling back to `ENTERPRISE_DATABASE_URL` / `AGENT_RUN_DATABASE_URL`), with optional best-effort export to `OTEL_EXPORTER_OTLP_ENDPOINT` and a tenant-scoped React **Observability** dashboard for `analyst` and `admin` roles.
-
-See [Module 5 AI Observability](docs/modules/MODULE_5_AI_OBSERVABILITY.md) for redaction guarantees, alert thresholds, and retention details.
+- **Evidence before confident answers** — abstain or flag missing support rather than hallucinating metrics.
+- **Deterministic code for arithmetic, RBAC, and citations** — financial ratios, permissions, and `[chunk_id]` checks never rely on prompt heuristics.
+- **Evaluate every layer on versioned, reviewed data** — retrieval quality, latency/cost SLAs, and load thresholds are measured continuously.
+- **Treat filings and LLM output as untrusted input** — sanitize, validate, and isolate tenant boundaries by default.
+- **Replaceable interfaces without premature microservices** — adapters keep Qdrant, PostgreSQL, Redis, LLM providers, and AWS/Floci swappable behind clean contracts.

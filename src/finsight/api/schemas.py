@@ -1,17 +1,128 @@
-"""Typed API contracts for the retrieval workbench."""
+"""Typed API contracts for the retrieval workbench and enterprise platform."""
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class ErrorResponse(BaseModel):
+    """Standard error payload returned for client, authentication, or service failures."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {"detail": "Authentication credentials were not provided."}
+        }
+    )
+
+    detail: str | dict[str, Any] = Field(
+        description="Human-readable error explanation or structured error code object."
+    )
+
+
+class QuotaExceededErrorResponse(BaseModel):
+    """Error payload returned when a tenant exceeds its configured daily quota."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "detail": "Daily retrieval quota exceeded.",
+                "metric": "daily_retrieval_limit",
+                "limit": 1000,
+            }
+        }
+    )
+
+    detail: str = Field(description="Quota enforcement explanation.")
+    metric: str = Field(description="Identifier of the exceeded daily quota bucket.")
+    limit: int = Field(description="Configured daily ceiling for the organization.")
+
+
+class RateLimitErrorResponse(BaseModel):
+    """Error payload returned when a caller exceeds the per-minute request ceiling."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "detail": "Rate limit exceeded. Retry after 42 seconds.",
+                "limit": 60,
+                "retry_after_seconds": 42,
+            }
+        }
+    )
+
+    detail: str = Field(description="Rate limit explanation including retry guidance.")
+    limit: int = Field(description="Configured requests-per-minute ceiling.")
+    retry_after_seconds: int = Field(description="Seconds until the current window resets.")
+
+
+class OtlpTraceExportResponse(BaseModel):
+    """OpenTelemetry Protocol (OTLP) JSON export for a single traced operation."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "resourceSpans": [
+                    {
+                        "resource": {
+                            "attributes": [
+                                {"key": "service.name", "value": {"stringValue": "finsight-api"}}
+                            ]
+                        },
+                        "scopeSpans": [],
+                    }
+                ]
+            }
+        }
+    )
+
+    resourceSpans: list[dict[str, Any]] = Field(
+        description="OTLP resource span collection formatted for Jaeger or OTel Collectors."
+    )
 
 
 class SearchRequest(BaseModel):
-    query: str = Field(min_length=1, max_length=4000)
-    mode: Literal["dense", "sparse", "hybrid", "reranked"] = "hybrid"
-    top_k: int = Field(default=8, ge=1, le=50)
-    candidate_k: int = Field(default=24, ge=1, le=200)
-    filters: dict[str, Any] = Field(default_factory=dict)
-    expand_context: bool = False
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "query": "Compare Apple Services gross margin trend in FY2024 vs FY2023",
+                "mode": "hybrid",
+                "top_k": 8,
+                "candidate_k": 24,
+                "filters": {"ticker": "AAPL", "form": "10-K", "fiscal_year": 2024},
+                "expand_context": True,
+            }
+        }
+    )
+
+    query: str = Field(
+        min_length=1,
+        max_length=4000,
+        description="Natural-language financial research question or keyword query.",
+    )
+    mode: Literal["dense", "sparse", "hybrid", "reranked"] = Field(
+        default="hybrid",
+        description="Retrieval strategy: semantic dense, BM25 sparse, RRF hybrid, or cross-encoder reranked.",
+    )
+    top_k: int = Field(
+        default=8,
+        ge=1,
+        le=50,
+        description="Maximum number of ranked evidence chunks returned.",
+    )
+    candidate_k: int = Field(
+        default=24,
+        ge=1,
+        le=200,
+        description="First-stage candidate depth passed to fusion or reranking.",
+    )
+    filters: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Optional metadata filters (e.g. ticker, form, fiscal_year, section, doc_type).",
+    )
+    expand_context: bool = Field(
+        default=False,
+        description="When true, attaches neighboring chunks around each matched filing passage.",
+    )
 
 
 class Evidence(BaseModel):
@@ -39,6 +150,25 @@ class SearchResponse(BaseModel):
 
 
 class HealthResponse(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "status": "ok",
+                "qdrant": "ok",
+                "collection": "finsight_filings_module1_v2",
+                "corpus_count": 11712,
+                "bm25": "ok",
+                "snapshot_id": "d207f41b63af1996",
+                "agent_run_store": "postgres",
+                "auth_enabled": True,
+                "enterprise_store": "postgres",
+                "observability_store": "postgres",
+                "job_backend": "redis",
+                "rate_limit_backend": "redis",
+            }
+        }
+    )
+
     status: str
     qdrant: str
     collection: str
@@ -49,6 +179,8 @@ class HealthResponse(BaseModel):
     auth_enabled: bool = False
     enterprise_store: str = "disabled"
     observability_store: str = "memory"
+    job_backend: str = "inline"
+    rate_limit_backend: str = "off"
 
 
 class EvaluationStatus(BaseModel):
@@ -83,9 +215,30 @@ class EvaluationQuery(BaseModel):
 
 
 class JudgmentRequest(BaseModel):
-    evidence_grades: dict[str, int] = Field(default_factory=dict, max_length=500)
-    complete: bool = False
-    notes: str = Field(default="", max_length=2000)
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "evidence_grades": {"aapl-10k-2024-c0182": 3, "aapl-10k-2024-c0189": 1},
+                "complete": True,
+                "notes": "Confirmed Consolidated Statements of Operations gross margin table.",
+            }
+        }
+    )
+
+    evidence_grades: dict[str, int] = Field(
+        default_factory=dict,
+        max_length=500,
+        description="Mapping from chunk_id to graded relevance score (0-3).",
+    )
+    complete: bool = Field(
+        default=False,
+        description="Marks human review for this benchmark query as finalized.",
+    )
+    notes: str = Field(
+        default="",
+        max_length=2000,
+        description="Optional reviewer rationale or ambiguity notes.",
+    )
 
 
 class JudgmentResponse(BaseModel):
@@ -97,10 +250,27 @@ class JudgmentResponse(BaseModel):
 
 
 class EvaluationRunRequest(BaseModel):
-    modes: list[Literal["dense", "sparse", "hybrid", "reranked"]] = Field(
-        default_factory=lambda: ["dense", "sparse", "hybrid", "reranked"], min_length=1, max_length=4
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "modes": ["dense", "sparse", "hybrid", "reranked"],
+                "candidate_k": 24,
+            }
+        }
     )
-    candidate_k: int = Field(default=24, ge=1, le=200)
+
+    modes: list[Literal["dense", "sparse", "hybrid", "reranked"]] = Field(
+        default_factory=lambda: ["dense", "sparse", "hybrid", "reranked"],
+        min_length=1,
+        max_length=4,
+        description="Distinct retrieval modes to benchmark across the evaluation dataset.",
+    )
+    candidate_k: int = Field(
+        default=24,
+        ge=1,
+        le=200,
+        description="Candidate pool depth evaluated for each query.",
+    )
 
 
 class EvaluationJobStatus(BaseModel):
@@ -132,41 +302,168 @@ class GatewayCatalog(BaseModel):
 
 
 class ResearchChatRequest(BaseModel):
-    query: str = Field(min_length=2, max_length=4000)
-    provider_id: str = Field(min_length=1, max_length=30)
-    model_id: str = Field(min_length=1, max_length=200)
-    mode: Literal["dense", "sparse", "hybrid", "reranked"] = "hybrid"
-    filters: dict[str, Any] = Field(default_factory=dict)
-    top_k: int = Field(default=6, ge=1, le=12)
-    max_output_tokens: int = Field(default=800, ge=32, le=4096)
-    deadline_seconds: float = Field(default=120, ge=1, le=300)
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "query": "Summarize Apple's FY2024 Services revenue growth and gross margin drivers.",
+                "provider_id": "ollama",
+                "model_id": "gemma4:12b-mlx",
+                "mode": "hybrid",
+                "filters": {"ticker": "AAPL", "fiscal_year": 2024},
+                "top_k": 6,
+                "max_output_tokens": 800,
+                "deadline_seconds": 120,
+            }
+        }
+    )
+
+    query: str = Field(
+        min_length=2,
+        max_length=4000,
+        description="Research question to answer strictly from retrieved filing evidence.",
+    )
+    provider_id: str = Field(
+        min_length=1,
+        max_length=30,
+        description="Configured LLM provider identifier (e.g. ollama, openai, anthropic, gemini).",
+    )
+    model_id: str = Field(
+        min_length=1,
+        max_length=200,
+        description="Target model identifier supported by the selected provider.",
+    )
+    mode: Literal["dense", "sparse", "hybrid", "reranked"] = Field(
+        default="hybrid",
+        description="Retrieval strategy used to assemble prompt evidence.",
+    )
+    filters: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Optional corpus metadata filter constraints.",
+    )
+    top_k: int = Field(
+        default=6,
+        ge=1,
+        le=12,
+        description="Number of evidence passages supplied in the LLM prompt context.",
+    )
+    max_output_tokens: int = Field(
+        default=800,
+        ge=32,
+        le=4096,
+        description="Upper bound on generated completion tokens.",
+    )
+    deadline_seconds: float = Field(
+        default=120,
+        ge=1,
+        le=300,
+        description="End-to-end streaming synthesis deadline in seconds.",
+    )
 
 
 class AgentCalculation(BaseModel):
-    tool: Literal["calculate_growth_rate", "calculate_margin"]
-    start_value: float | None = None
-    end_value: float | None = None
-    numerator: float | None = None
-    denominator: float | None = None
+    tool: Literal["calculate_growth_rate", "calculate_margin"] = Field(
+        description="Deterministic financial calculator tool name."
+    )
+    start_value: float | None = Field(default=None, description="Starting value for growth rate.")
+    end_value: float | None = Field(default=None, description="Ending value for growth rate.")
+    numerator: float | None = Field(default=None, description="Margin numerator (e.g. gross profit).")
+    denominator: float | None = Field(default=None, description="Margin denominator (e.g. revenue).")
 
 
 class AgentScope(BaseModel):
-    ticker: str = Field(min_length=1, max_length=10)
-    fiscal_year: int | None = Field(default=None, ge=1900, le=2100)
-    label: str = Field(default="", max_length=80)
+    ticker: str = Field(
+        min_length=1,
+        max_length=10,
+        description="Public equity ticker symbol (e.g. AAPL, MSFT).",
+    )
+    fiscal_year: int | None = Field(
+        default=None,
+        ge=1900,
+        le=2100,
+        description="Optional fiscal year scope for comparative queries.",
+    )
+    label: str = Field(
+        default="",
+        max_length=80,
+        description="Display label for this scope in comparison outputs.",
+    )
 
 
 class AgentRunRequest(BaseModel):
-    workflow: Literal["research", "comparison"]
-    query: str = Field(min_length=1, max_length=2000)
-    scopes: list[AgentScope] = Field(default_factory=list, max_length=4)
-    calculations: list[AgentCalculation] = Field(default_factory=list, max_length=4)
-    provider_id: str | None = Field(default=None, max_length=30)
-    model_id: str | None = Field(default=None, max_length=200)
-    mode: Literal["dense", "sparse", "hybrid", "reranked"] = "hybrid"
-    top_k: int = Field(default=5, ge=1, le=8)
-    max_steps: int = Field(default=8, ge=1, le=12)
-    deadline_seconds: int = Field(default=120, ge=1, le=300)
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "workflow": "comparison",
+                "query": "Compare Apple and Microsoft FY2024 cloud and services revenue momentum.",
+                "scopes": [
+                    {"ticker": "AAPL", "fiscal_year": 2024, "label": "Apple FY24"},
+                    {"ticker": "MSFT", "fiscal_year": 2024, "label": "Microsoft FY24"},
+                ],
+                "calculations": [
+                    {
+                        "tool": "calculate_growth_rate",
+                        "start_value": 85200.0,
+                        "end_value": 96169.0,
+                    }
+                ],
+                "mode": "hybrid",
+                "top_k": 5,
+                "max_steps": 8,
+                "deadline_seconds": 120,
+            }
+        }
+    )
+
+    workflow: Literal["research", "comparison"] = Field(
+        description="Agent execution graph: single-thesis `research` or multi-entity `comparison`."
+    )
+    query: str = Field(
+        min_length=1,
+        max_length=2000,
+        description="Research objective executed by the agent runtime.",
+    )
+    scopes: list[AgentScope] = Field(
+        default_factory=list,
+        max_length=4,
+        description="Up to 4 ticker/fiscal-year comparison scopes.",
+    )
+    calculations: list[AgentCalculation] = Field(
+        default_factory=list,
+        max_length=4,
+        description="Optional deterministic financial calculations to run alongside retrieval.",
+    )
+    provider_id: str | None = Field(
+        default=None,
+        max_length=30,
+        description="Optional LLM provider override; defaults to gateway default.",
+    )
+    model_id: str | None = Field(
+        default=None,
+        max_length=200,
+        description="Optional model override paired with provider_id.",
+    )
+    mode: Literal["dense", "sparse", "hybrid", "reranked"] = Field(
+        default="hybrid",
+        description="Retrieval strategy invoked by evidence steps.",
+    )
+    top_k: int = Field(
+        default=5,
+        ge=1,
+        le=8,
+        description="Top evidence passages retrieved per scope.",
+    )
+    max_steps: int = Field(
+        default=8,
+        ge=1,
+        le=12,
+        description="Safety cap on runtime execution steps.",
+    )
+    deadline_seconds: int = Field(
+        default=120,
+        ge=1,
+        le=300,
+        description="Wall-clock budget for the run in seconds.",
+    )
 
 
 class AgentRunResponse(BaseModel):
@@ -188,8 +485,25 @@ class AgentRunResponse(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    email: str = Field(min_length=3, max_length=254)
-    password: str = Field(min_length=1, max_length=200)
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "email": "admin@finsight.local",
+                "password": "change-me-in-env",
+            }
+        }
+    )
+
+    email: str = Field(
+        min_length=3,
+        max_length=254,
+        description="Registered enterprise user email address.",
+    )
+    password: str = Field(
+        min_length=1,
+        max_length=200,
+        description="Account password verified against PBKDF2/bcrypt credential store.",
+    )
 
 
 class PrincipalResponse(BaseModel):
@@ -227,9 +541,31 @@ class ApiKeyPublicResponse(BaseModel):
 
 
 class CreateApiKeyRequest(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
-    role: Literal["viewer", "analyst", "admin"] = "analyst"
-    expires_in_days: int | None = Field(default=None, ge=1, le=3650)
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "name": "ci-research-pipeline",
+                "role": "analyst",
+                "expires_in_days": 90,
+            }
+        }
+    )
+
+    name: str = Field(
+        min_length=1,
+        max_length=100,
+        description="Human-readable label for tracking the API key in audit logs.",
+    )
+    role: Literal["viewer", "analyst", "admin"] = Field(
+        default="analyst",
+        description="RBAC role bound to requests authenticated with this key.",
+    )
+    expires_in_days: int | None = Field(
+        default=None,
+        ge=1,
+        le=3650,
+        description="Optional lifetime in days before automatic expiration.",
+    )
 
 
 class CreateApiKeyResponse(BaseModel):
@@ -262,11 +598,47 @@ class PrivateDocumentResponse(BaseModel):
 
 
 class CreatePrivateDocumentRequest(BaseModel):
-    title: str = Field(min_length=1, max_length=200)
-    filename: str = Field(min_length=1, max_length=200)
-    content: str = Field(min_length=10, max_length=250_000)
-    ticker: str | None = Field(default=None, max_length=16)
-    doc_type: str = Field(default="PRIVATE_FILING", min_length=1, max_length=40)
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "title": "Q4 2026 Internal Valuation Memo — AAPL",
+                "filename": "aapl-q4-valuation-memo.txt",
+                "ticker": "AAPL",
+                "doc_type": "PRIVATE_MEMO",
+                "content": (
+                    "Internal Equity Research Note: Apple Services recurring margin expanded "
+                    "by 140 bps YoY in Q4 FY2026 driven by cloud storage and licensing mix."
+                ),
+            }
+        }
+    )
+
+    title: str = Field(
+        min_length=1,
+        max_length=200,
+        description="Document display title stored in tenant catalog.",
+    )
+    filename: str = Field(
+        min_length=1,
+        max_length=200,
+        description="Source filename used for citation attribution.",
+    )
+    content: str = Field(
+        min_length=10,
+        max_length=250_000,
+        description="Plain-text body indexed into the tenant-isolated Qdrant & BM25 namespaces.",
+    )
+    ticker: str | None = Field(
+        default=None,
+        max_length=16,
+        description="Optional equity ticker tag for filtered retrieval.",
+    )
+    doc_type: str = Field(
+        default="PRIVATE_FILING",
+        min_length=1,
+        max_length=40,
+        description="Document classification label (e.g. PRIVATE_FILING, PRIVATE_MEMO).",
+    )
 
 
 class DeletePrivateDocumentResponse(BaseModel):
@@ -284,14 +656,54 @@ class QuotaStatusResponse(BaseModel):
 
 
 class UpdateQuotaRequest(BaseModel):
-    daily_retrieval_limit: int | None = Field(default=None, ge=1, le=1_000_000)
-    daily_chat_limit: int | None = Field(default=None, ge=1, le=1_000_000)
-    daily_agent_run_limit: int | None = Field(default=None, ge=1, le=1_000_000)
-    agent_run_retention_days: int | None = Field(default=None, ge=1, le=3650)
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "daily_retrieval_limit": 2500,
+                "daily_chat_limit": 500,
+                "daily_agent_run_limit": 200,
+                "agent_run_retention_days": 90,
+            }
+        }
+    )
+
+    daily_retrieval_limit: int | None = Field(
+        default=None,
+        ge=1,
+        le=1_000_000,
+        description="Maximum retrieval queries allowed per UTC day.",
+    )
+    daily_chat_limit: int | None = Field(
+        default=None,
+        ge=1,
+        le=1_000_000,
+        description="Maximum gateway research streams allowed per UTC day.",
+    )
+    daily_agent_run_limit: int | None = Field(
+        default=None,
+        ge=1,
+        le=1_000_000,
+        description="Maximum agent runs permitted per UTC day.",
+    )
+    agent_run_retention_days: int | None = Field(
+        default=None,
+        ge=1,
+        le=3650,
+        description="Retention window in days for stored agent run transcripts.",
+    )
 
 
 class PurgeRunsRequest(BaseModel):
-    older_than_days: int | None = Field(default=None, ge=0, le=3650)
+    model_config = ConfigDict(
+        json_schema_extra={"example": {"older_than_days": 30}}
+    )
+
+    older_than_days: int | None = Field(
+        default=None,
+        ge=0,
+        le=3650,
+        description="Delete runs older than N days; defaults to org agent_run_retention_days.",
+    )
 
 
 class PurgeRunsResponse(BaseModel):
@@ -368,12 +780,55 @@ class AlertThresholdsResponse(BaseModel):
 
 
 class UpdateAlertThresholdsRequest(BaseModel):
-    max_p95_latency_ms: float | None = Field(default=None, gt=0, le=600_000)
-    max_error_rate_pct: float | None = Field(default=None, ge=0, le=100)
-    max_fallback_rate_pct: float | None = Field(default=None, ge=0, le=100)
-    min_citation_coverage_pct: float | None = Field(default=None, ge=0, le=100)
-    max_daily_cost_usd: float | None = Field(default=None, ge=0, le=100_000)
-    retention_days: int | None = Field(default=None, ge=1, le=3650)
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "max_p95_latency_ms": 2500.0,
+                "max_error_rate_pct": 5.0,
+                "max_fallback_rate_pct": 15.0,
+                "min_citation_coverage_pct": 85.0,
+                "max_daily_cost_usd": 50.0,
+                "retention_days": 30,
+            }
+        }
+    )
+
+    max_p95_latency_ms: float | None = Field(
+        default=None,
+        gt=0,
+        le=600_000,
+        description="Alert trigger when window P95 latency (ms) exceeds this threshold.",
+    )
+    max_error_rate_pct: float | None = Field(
+        default=None,
+        ge=0,
+        le=100,
+        description="Alert trigger when error percentage exceeds this threshold.",
+    )
+    max_fallback_rate_pct: float | None = Field(
+        default=None,
+        ge=0,
+        le=100,
+        description="Alert trigger when LLM provider fallback percentage exceeds threshold.",
+    )
+    min_citation_coverage_pct: float | None = Field(
+        default=None,
+        ge=0,
+        le=100,
+        description="Alert trigger when verified citation coverage drops below percentage.",
+    )
+    max_daily_cost_usd: float | None = Field(
+        default=None,
+        ge=0,
+        le=100_000,
+        description="Alert trigger when cumulative window USD spend exceeds ceiling.",
+    )
+    retention_days: int | None = Field(
+        default=None,
+        ge=1,
+        le=3650,
+        description="Telemetry retention window in days.",
+    )
 
 
 class ActiveAlertResponse(BaseModel):
@@ -410,7 +865,16 @@ class ObservabilitySummaryResponse(BaseModel):
 
 
 class PurgeTelemetryRequest(BaseModel):
-    older_than_days: int | None = Field(default=None, ge=0, le=3650)
+    model_config = ConfigDict(
+        json_schema_extra={"example": {"older_than_days": 30}}
+    )
+
+    older_than_days: int | None = Field(
+        default=None,
+        ge=0,
+        le=3650,
+        description="Delete traces/spans older than N days; defaults to org retention_days.",
+    )
 
 
 class PurgeTelemetryResponse(BaseModel):

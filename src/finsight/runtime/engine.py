@@ -289,12 +289,17 @@ class AgentRunStore:
     can be read back after an API restart, and idempotency keys survive restarts.
     """
 
-    def __init__(self, repository: RunRepository | None = None) -> None:
+    def __init__(
+        self,
+        repository: RunRepository | None = None,
+        *,
+        mark_interrupted_on_init: bool = True,
+    ) -> None:
         self._lock = RLock()
         self._runs: dict[str, AgentRun] = {}
         self._idempotency: dict[tuple[str, str], tuple[str, str]] = {}
         self._repository = repository
-        if repository is not None:
+        if repository is not None and mark_interrupted_on_init:
             repository.mark_interrupted(INTERRUPTED_ERROR)
 
     @property
@@ -419,3 +424,10 @@ class AgentRunStore:
             run = self._runs.get(run_id)
             if run is not None and run.status in TERMINAL_STATUSES:
                 del self._runs[run_id]
+
+    def detach(self, run_id: str) -> None:
+        """Evict a queued run from local memory when delegated to an external worker."""
+        if self._repository is None:
+            return
+        with self._lock:
+            self._runs.pop(run_id, None)

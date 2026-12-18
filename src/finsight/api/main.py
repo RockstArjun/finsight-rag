@@ -6,7 +6,19 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from finsight.api.openapi import (
+    API_CONTACT,
+    API_DESCRIPTION,
+    API_SERVERS,
+    API_SUMMARY,
+    API_TITLE,
+    API_VERSION,
+    OPENAPI_TAGS,
+    configure_openapi,
+)
+from finsight.api.rate_limit import RateLimitExceededError
 from finsight.api.routes import router
+from finsight.config.secrets import load_startup_secrets
 from finsight.enterprise.models import (
     AuthenticationError,
     AuthorizationError,
@@ -21,7 +33,18 @@ from finsight.observability.context import (
 from finsight.observability.models import TelemetryStoreError
 from finsight.runtime.errors import RunStorageError
 
-app = FastAPI(title="FinSight Retrieval Lab", version="2.0.0")
+load_startup_secrets()
+app = FastAPI(
+    title=API_TITLE,
+    summary=API_SUMMARY,
+    description=API_DESCRIPTION,
+    version=API_VERSION,
+    contact=API_CONTACT,
+    servers=API_SERVERS,
+    openapi_tags=OPENAPI_TAGS,
+    docs_url=None,
+    redoc_url=None,
+)
 origins = os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
 app.add_middleware(
     CORSMiddleware,
@@ -29,9 +52,15 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["*"],
-    expose_headers=["X-Correlation-ID"],
+    expose_headers=[
+        "X-Correlation-ID",
+        "X-RateLimit-Limit",
+        "X-RateLimit-Remaining",
+        "Retry-After",
+    ],
 )
 app.include_router(router)
+configure_openapi(app)
 
 
 @app.middleware("http")
@@ -46,6 +75,10 @@ async def correlation_id_middleware(request: Request, call_next):
     finally:
         reset_correlation_id(token)
     response.headers["X-Correlation-ID"] = corr_id
+    rl_headers = getattr(request.state, "rate_limit_headers", None)
+    if isinstance(rl_headers, dict):
+        for key, value in rl_headers.items():
+            response.headers[key] = str(value)
     return response
 
 
@@ -89,3 +122,20 @@ async def telemetry_store_unavailable(
     _request: Request, _exc: TelemetryStoreError
 ) -> JSONResponse:
     return JSONResponse(status_code=503, content={"detail": "Telemetry storage is unavailable."})
+
+
+@app.exception_handler(RateLimitExceededError)
+async def rate_limit_exceeded(_request: Request, exc: RateLimitExceededError) -> JSONResponse:
+    return JSONResponse(
+        status_code=429,
+        content={
+            "detail": str(exc),
+            "limit": exc.limit,
+            "retry_after_seconds": exc.retry_after_seconds,
+        },
+        headers={
+            "Retry-After": str(exc.retry_after_seconds),
+            "X-RateLimit-Limit": str(exc.limit),
+            "X-RateLimit-Remaining": "0",
+        },
+    )

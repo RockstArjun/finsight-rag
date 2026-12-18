@@ -126,11 +126,19 @@ def enterprise_harness(monkeypatch) -> EnterpriseHarness:
     monkeypatch.setenv("ENTERPRISE_DATABASE_URL", "")
     monkeypatch.setenv("OBSERVABILITY_DATABASE_URL", "")
     monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")
+    monkeypatch.setenv("SECRETS_MANAGER_SECRET_ID", "")
+    monkeypatch.setenv("JOB_BACKEND", "inline")
+    monkeypatch.setenv("RATE_LIMIT_BACKEND", "off")
     monkeypatch.setenv("AUTH_ENABLED", "true")
     jwt_secret = "security-suite-test-secret-key-32bytes-minimum!"
     monkeypatch.setenv("AUTH_JWT_SECRET", jwt_secret)
+    from finsight.api.rate_limit import reset_rate_limiter
+    from finsight.jobs.queue import reset_job_backend
+
     auth.reset_enterprise_service()
     observability.reset_observability_service()
+    reset_job_backend()
+    reset_rate_limiter()
 
     repo = InMemoryEnterpriseRepository()
     enterprise = EnterpriseService(repo, jwt_secret, jwt_ttl_seconds=3600)

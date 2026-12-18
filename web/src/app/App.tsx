@@ -74,7 +74,7 @@ export default function App() {
 
   const authEnabled = Boolean(health?.auth_enabled)
 
-  if (authEnabled && !authReady) {
+  if (!authReady) {
     return (
       <div className="auth-viewport">
         <div className="auth-card">

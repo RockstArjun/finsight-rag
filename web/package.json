@@ -13,7 +13,11 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
-    "typecheck": "tsc -b --pretty false"
+    "typecheck": "tsc -b --pretty false",
+    "stack:up": "bash ../scripts/stack_up.sh",
+    "stack:up:local": "bash ../scripts/stack_up.sh --local",
+    "stack:down": "bash ../scripts/stack_down.sh",
+    "stack:down:deep": "bash ../scripts/stack_down.sh --deep"
   },
   "dependencies": {
     "react": "^19.3.1",

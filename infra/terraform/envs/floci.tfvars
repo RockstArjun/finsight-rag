@@ -1,0 +1,11 @@
+aws_region           = "us-east-1"
+aws_endpoint_url     = "http://host.docker.internal:4566"
+environment          = "floci"
+db_name              = "finsight"
+db_username          = "postgres"
+secret_name          = "finsight/app"
+enable_rds           = true
+enable_elasticache   = true
+container_db_host    = "host.docker.internal"
+container_redis_host = "host.docker.internal"
+container_redis_port = 6380

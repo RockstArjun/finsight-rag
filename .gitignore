@@ -23,3 +23,8 @@ notebooks/.ipynb_checkpoints/
 node_modules/
 web/dist/
 web/coverage/
+infra/terraform/.terraform/
+infra/terraform/*.tfstate
+infra/terraform/*.tfstate.*
+infra/terraform/*.tfvars.local
+infra/terraform/.terraform.lock.hcl
