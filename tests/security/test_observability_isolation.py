@@ -6,7 +6,15 @@ import json
 import time
 from decimal import Decimal
 
-from finsight.llm.types import Attempt, ChatResponse, Cost, ErrorCategory, StreamEvent, Usage, UsageProvenance
+from finsight.llm.types import (
+    Attempt,
+    ChatResponse,
+    Cost,
+    ErrorCategory,
+    StreamEvent,
+    Usage,
+    UsageProvenance,
+)
 from finsight.runtime.engine import RunRequest
 
 
