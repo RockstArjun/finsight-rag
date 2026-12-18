@@ -24,8 +24,20 @@ from finsight.api.auth import (
     enterprise_store_status,
     get_enterprise_service,
 )
+from finsight.api.observability import (
+    get_observability_service,
+    observability_store_status,
+)
 from finsight.enterprise.chunking import chunk_private_document
 from finsight.enterprise.models import Principal
+from finsight.observability import (
+    TraceRecorder,
+    current_correlation_id,
+    current_recorder,
+    new_trace_id,
+    query_fingerprint,
+    validate_citations,
+)
 from finsight.retrieval.filters import strip_reserved_filters
 
 _stack = None
@@ -166,12 +178,29 @@ def start_agent_run(
             get_enterprise_service().consume_quota(principal, "agent_run")
     run, created = store.create(run_request, idempotency_key, org_id=org_id, user_id=user_id)
     if created:
+        run.correlation_id = current_correlation_id()
+        run.trace_id = new_trace_id()
+        store.save(run)
         _best_effort_audit(
             principal,
             action="agent.run.create",
             resource_type="agent_run",
             resource_id=run.run_id,
             metadata={"workflow": run_request.workflow, "mode": run_request.mode},
+        )
+        run_recorder = TraceRecorder(
+            operation="agent.run",
+            endpoint="/api/v1/agents/runs",
+            org_id=org_id,
+            user_id=user_id,
+            correlation_id=run.correlation_id,
+            trace_id=run.trace_id,
+            attributes={
+                **query_fingerprint(run_request.query),
+                "run_id": run.run_id,
+                "workflow": run_request.workflow,
+                "mode": run_request.mode,
+            },
         )
 
         def retrieve(query: str, mode: str, top_k: int, filters: dict) -> dict:
@@ -222,25 +251,44 @@ def start_agent_run(
                     ChatMessage("user", request.query),
                 ), temperature=0, max_output_tokens=800,
                 deadline_seconds=max(1, deadline - time.monotonic())), provider_id=provider_id)
+            _record_gateway_telemetry(run_recorder, response, requested_provider=provider_id)
             return response.content
 
         runtime = AgentRuntime(retrieve, synthesize)
+
         def execute():
             try:
-                runtime.execute(run)
+                with run_recorder, run_recorder.span("workflow.execute", "workflow"):
+                    runtime.execute(run)
+                for calc in run.calculations:
+                    run_recorder.add_span(
+                        name=f"tool.{calc.get('tool', 'calculator')}",
+                        kind="tool",
+                        duration_ms=1.0,
+                        attributes={"tool": calc.get("tool")},
+                    )
+                if run.evidence or run.answer:
+                    with run_recorder.span("citation.validate", "citation"):
+                        c_report = validate_citations(run.answer, run.evidence)
+                        run_recorder.set_citations(c_report)
             except InterruptedError:
                 run.error = "Run cancelled."
                 run.transition("cancelled")
+                run_recorder.set_error("cancelled", cancelled=True)
             except TimeoutError:
                 run.error = "Run exceeded its time limit."
                 run.transition("failed")
+                run_recorder.set_error("timeout")
             except Exception as exc:  # noqa: BLE001 - don't leak prompts/provider internals.
                 run.error = "Agent run failed. Check retrieval and provider configuration."
                 run.trace.append({"sequence": len(run.trace) + 1, "phase": "failed", "detail": type(exc).__name__})
                 run.transition("failed")
+                run_recorder.set_error(type(exc).__name__)
             finally:
                 store.save(run)
                 store.release(run.run_id)
+                trace, spans = run_recorder.finish()
+                get_observability_service().record_trace(trace, spans)
 
         _agent_executor.submit(execute)
     return run.snapshot()
@@ -324,6 +372,19 @@ def search(
     clean_filters = strip_reserved_filters(filters)
     tenant_id = _resolve_tenant_id(principal)
     retriever, index, _ = get_stack()
+    active_recorder = current_recorder()
+    recorder = active_recorder or TraceRecorder(
+        operation="retrieval.search",
+        endpoint="/api/v1/retrieval/search",
+        org_id=principal.org_id if principal is not None else "__local__",
+        user_id=principal.user_id if principal is not None else None,
+        attributes={
+            **query_fingerprint(query),
+            "mode": mode,
+            "top_k": top_k,
+            "expand_context": expand_context,
+        },
+    )
     started = time.perf_counter()
     reranker = get_reranker(top_k) if mode == "reranked" else None
     expander = None
@@ -337,16 +398,28 @@ def search(
     retrieve_kwargs = (
         {"tenant_id": tenant_id} if _accepts_kwarg(retriever.retrieve, "tenant_id") else {}
     )
-    results = retriever.retrieve(
-        query,
-        filters=clean_filters,
-        mode=mode,
-        candidate_k=candidate_k,
-        reranker=reranker,
-        context_expander=expander,
-        **retrieve_kwargs,
-    )
+    span_kind = "rerank" if mode == "reranked" else "retrieval"
+    with recorder.span(
+        "retrieval.query",
+        span_kind,
+        attributes={**query_fingerprint(query), "mode": mode, "top_k": top_k},
+    ) as span_attrs:
+        results = retriever.retrieve(
+            query,
+            filters=clean_filters,
+            mode=mode,
+            candidate_k=candidate_k,
+            reranker=reranker,
+            context_expander=expander,
+            **retrieve_kwargs,
+        )
+        span_attrs["result_count"] = len(results[:top_k])
+        span_attrs["snapshot_id"] = index.manifest.get("snapshot_id")
     elapsed = (time.perf_counter() - started) * 1000
+    recorder.set_evidence_count(len(results[:top_k]))
+    if active_recorder is None:
+        trace, spans = recorder.finish()
+        get_observability_service().record_trace(trace, spans)
     _best_effort_audit(
         principal,
         action="retrieval.search",
@@ -361,6 +434,8 @@ def search(
         "results": results[:top_k],
         "timings_ms": {"retrieval": round(elapsed, 2)},
         "snapshot_id": index.manifest.get("snapshot_id"),
+        "trace_id": recorder.trace_id,
+        "correlation_id": recorder.correlation_id,
     }
 
 
@@ -457,6 +532,7 @@ def health() -> dict:
     collection = os.getenv("QDRANT_COLLECTION", "finsight_filings")
     auth_flag = auth_enabled()
     ent_status = enterprise_store_status()
+    obs_status = observability_store_status()
     try:
         retriever, index, _ = get_stack()
         count = retriever.vector_store.count()
@@ -473,6 +549,7 @@ def health() -> dict:
             "agent_run_store": agent_run_store_status(),
             "auth_enabled": auth_flag,
             "enterprise_store": ent_status,
+            "observability_store": obs_status,
         }
     except Exception as exc:  # noqa: BLE001 - report dependency failures as degraded health.
         return {
@@ -485,6 +562,7 @@ def health() -> dict:
             "agent_run_store": agent_run_store_status(),
             "auth_enabled": auth_flag,
             "enterprise_store": ent_status,
+            "observability_store": obs_status,
         }
 
 
@@ -782,6 +860,43 @@ def prepare_research_chat(*, principal: Principal | None = None) -> None:
         )
 
 
+def _record_gateway_telemetry(
+    recorder: TraceRecorder,
+    response,
+    *,
+    requested_provider: str,
+) -> None:
+    attempts = getattr(response, "attempts", ()) or ()
+    for attempt in attempts:
+        is_fallback = attempt.provider_id != requested_provider
+        recorder.add_span(
+            name=f"provider.attempt.{attempt.provider_id}",
+            kind="provider",
+            duration_ms=float(attempt.duration_ms),
+            status="ok" if attempt.outcome == "success" else "error",
+            attributes={
+                "provider_id": attempt.provider_id,
+                "model_id": attempt.model_id,
+                "outcome": attempt.outcome,
+                "is_fallback": is_fallback,
+                "error_category": attempt.error_category.value if attempt.error_category else None,
+            },
+        )
+    usage = getattr(response, "usage", None)
+    cost = getattr(response, "cost", None)
+    cost_amount = float(cost.amount) if cost is not None and cost.amount is not None else 0.0
+    retry_count = max(0, len(attempts) - 1)
+    fallback_used = any(a.provider_id != requested_provider for a in attempts)
+    recorder.set_usage(
+        input_tokens=getattr(usage, "input_tokens", None) if usage else None,
+        output_tokens=getattr(usage, "output_tokens", None) if usage else None,
+        total_tokens=getattr(usage, "total_tokens", None) if usage else None,
+        cost_usd=cost_amount,
+        retry_count=retry_count,
+        fallback_used=fallback_used,
+    )
+
+
 async def stream_research_chat(
     *,
     query: str,
@@ -799,128 +914,173 @@ async def stream_research_chat(
     from finsight.llm.gateway import create_gateway
     from finsight.llm.types import ChatMessage, ChatRequest, ErrorCategory, ProviderError
 
-    try:
-        candidate_k = max(24, top_k * 3)
-        if _accepts_kwarg(search, "principal") and _accepts_kwarg(search, "consume_quota"):
-            search_call = functools.partial(
-                search,
-                query,
-                mode,
-                top_k,
-                candidate_k,
-                filters,
-                False,
-                principal=principal,
-                consume_quota=False,
-            )
-        else:
-            if _enterprise_enforcement_active(principal):
-                raise RuntimeError("Search service does not support tenant scoping.")
-            search_call = functools.partial(
-                search, query, mode, top_k, candidate_k, filters, False
-            )
-        result = await asyncio.to_thread(search_call)
-        evidence = result["results"]
-        yield {
-            "type": "retrieval",
-            "snapshot_id": result["snapshot_id"],
+    recorder = TraceRecorder(
+        operation="gateway.chat",
+        endpoint="/api/v1/gateway/chat/stream",
+        org_id=principal.org_id if principal is not None else "__local__",
+        user_id=principal.user_id if principal is not None else None,
+        attributes={
+            **query_fingerprint(query),
+            "provider_id": provider_id,
+            "model_id": model_id,
             "mode": mode,
-            "evidence": evidence,
-            "timings_ms": result["timings_ms"],
-        }
-        if not evidence:
-            yield {"type": "text", "text": "No matching filing evidence was found. Try a different query or filter."}
+            "top_k": top_k,
+        },
+    )
+    streamed_text: list[str] = []
+    evidence: list[dict] = []
+    try:
+        with recorder:
+            candidate_k = max(24, top_k * 3)
+            if _accepts_kwarg(search, "principal") and _accepts_kwarg(search, "consume_quota"):
+                search_call = functools.partial(
+                    search,
+                    query,
+                    mode,
+                    top_k,
+                    candidate_k,
+                    filters,
+                    False,
+                    principal=principal,
+                    consume_quota=False,
+                )
+            else:
+                if _enterprise_enforcement_active(principal):
+                    raise RuntimeError("Search service does not support tenant scoping.")
+                search_call = functools.partial(
+                    search, query, mode, top_k, candidate_k, filters, False
+                )
+            search_started = time.perf_counter()
+            result = await asyncio.to_thread(search_call)
+            search_ms = (time.perf_counter() - search_started) * 1000.0
+            evidence = result["results"]
+            recorder.set_evidence_count(len(evidence))
+            if not any(s.kind in {"retrieval", "rerank"} for s in recorder._spans):
+                recorder.add_span(
+                    name="retrieval.query",
+                    kind="retrieval",
+                    duration_ms=search_ms,
+                    attributes={"mode": mode, "result_count": len(evidence)},
+                )
             yield {
-                "type": "complete",
-                "provider_id": provider_id,
-                "model_id": model_id,
-                "finish_reason": "no_evidence",
-                "usage": {"input_tokens": None, "output_tokens": None, "total_tokens": None, "provenance": "unavailable"},
-                "cost": {"amount": None, "currency": None, "price_table_version": None, "provenance": "unavailable"},
-                "attempts": [],
+                "type": "retrieval",
+                "snapshot_id": result["snapshot_id"],
+                "mode": mode,
+                "evidence": evidence,
+                "timings_ms": result["timings_ms"],
+                "trace_id": recorder.trace_id,
+                "correlation_id": recorder.correlation_id,
             }
-            return
-
-        config = load_gateway_config()
-        provider = config.providers.get(provider_id)
-        catalog = gateway_provider_catalog()
-        selected = next(
-            (item for item in catalog["providers"] if item["provider_id"] == provider_id), None
-        )
-        if provider is None or selected is None or not selected["ready"]:
-            raise ProviderError(
-                ErrorCategory.CONFIGURATION,
-                "The selected AI provider is not configured and ready.",
-                provider_id=provider_id,
-                model_id=model_id,
-            )
-        if model_id not in selected["models"]:
-            raise ProviderError(
-                ErrorCategory.INVALID_REQUEST,
-                "The selected model is not available for this provider.",
-                provider_id=provider_id,
-                model_id=model_id,
-            )
-        providers = dict(config.providers)
-        providers[provider_id] = replace(provider, model_id=model_id)
-        gateway = create_gateway(replace(config, providers=providers))
-        context = _chat_context(evidence)
-        request = ChatRequest(
-            messages=(
-                ChatMessage(
-                    "system",
-                    "Answer using only the supplied filing evidence. Cite each material claim with "
-                    "the exact evidence ID in square brackets, for example [ID 123]. If the evidence "
-                    "does not support an answer, say so. Do not provide personalized investment advice.\n\n"
-                    f"FILING EVIDENCE:\n{context}",
-                ),
-                ChatMessage("user", query),
-            ),
-            temperature=0,
-            max_output_tokens=max_output_tokens,
-            deadline_seconds=deadline_seconds,
-        )
-        async for event in gateway.stream(request, provider_id=provider_id):
-            if event.event_type == "text":
-                yield {"type": "text", "text": event.text or ""}
-            elif event.event_type == "complete" and event.response:
-                response = event.response
+            if not evidence:
+                yield {"type": "text", "text": "No matching filing evidence was found. Try a different query or filter."}
                 yield {
                     "type": "complete",
-                    "provider_id": response.provider_id,
-                    "model_id": response.model_id,
-                    "finish_reason": response.finish_reason,
-                    "usage": {
-                        "input_tokens": response.usage.input_tokens,
-                        "output_tokens": response.usage.output_tokens,
-                        "total_tokens": response.usage.total_tokens,
-                        "provenance": response.usage.provenance.value,
-                    },
-                    "cost": {
-                        "amount": str(response.cost.amount) if response.cost.amount is not None else None,
-                        "currency": response.cost.currency,
-                        "price_table_version": response.cost.price_table_version,
-                        "provenance": response.cost.provenance.value,
-                    },
-                    "attempts": [
-                        {
-                            "provider_id": attempt.provider_id,
-                            "model_id": attempt.model_id,
-                            "outcome": attempt.outcome,
-                            "duration_ms": round(attempt.duration_ms, 2),
-                            "error_category": attempt.error_category.value if attempt.error_category else None,
-                        }
-                        for attempt in response.attempts
-                    ],
-                }
-            elif event.event_type == "error":
-                error = event.error
-                yield {
-                    "type": "error",
-                    "category": error.category.value if error else "unavailable",
-                    "message": error.safe_message if error else "The AI provider request failed.",
+                    "provider_id": provider_id,
+                    "model_id": model_id,
+                    "finish_reason": "no_evidence",
+                    "usage": {"input_tokens": None, "output_tokens": None, "total_tokens": None, "provenance": "unavailable"},
+                    "cost": {"amount": None, "currency": None, "price_table_version": None, "provenance": "unavailable"},
+                    "attempts": [],
+                    "trace_id": recorder.trace_id,
+                    "correlation_id": recorder.correlation_id,
                 }
                 return
+
+            config = load_gateway_config()
+            provider = config.providers.get(provider_id)
+            catalog = gateway_provider_catalog()
+            selected = next(
+                (item for item in catalog["providers"] if item["provider_id"] == provider_id), None
+            )
+            if provider is None or selected is None or not selected["ready"]:
+                raise ProviderError(
+                    ErrorCategory.CONFIGURATION,
+                    "The selected AI provider is not configured and ready.",
+                    provider_id=provider_id,
+                    model_id=model_id,
+                )
+            if model_id not in selected["models"]:
+                raise ProviderError(
+                    ErrorCategory.INVALID_REQUEST,
+                    "The selected model is not available for this provider.",
+                    provider_id=provider_id,
+                    model_id=model_id,
+                )
+            providers = dict(config.providers)
+            providers[provider_id] = replace(provider, model_id=model_id)
+            gateway = create_gateway(replace(config, providers=providers))
+            context = _chat_context(evidence)
+            request = ChatRequest(
+                messages=(
+                    ChatMessage(
+                        "system",
+                        "Answer using only the supplied filing evidence. Cite each material claim with "
+                        "the exact evidence ID in square brackets, for example [ID 123]. If the evidence "
+                        "does not support an answer, say so. Do not provide personalized investment advice.\n\n"
+                        f"FILING EVIDENCE:\n{context}",
+                    ),
+                    ChatMessage("user", query),
+                ),
+                temperature=0,
+                max_output_tokens=max_output_tokens,
+                deadline_seconds=deadline_seconds,
+            )
+            async for event in gateway.stream(request, provider_id=provider_id):
+                if event.event_type == "text":
+                    chunk_text = event.text or ""
+                    streamed_text.append(chunk_text)
+                    yield {"type": "text", "text": chunk_text}
+                elif event.event_type == "complete" and event.response:
+                    response = event.response
+                    _record_gateway_telemetry(
+                        recorder, response, requested_provider=provider_id
+                    )
+                    with recorder.span("citation.validate", "citation"):
+                        c_report = validate_citations("".join(streamed_text), evidence)
+                        recorder.set_citations(c_report)
+                    yield {
+                        "type": "complete",
+                        "provider_id": response.provider_id,
+                        "model_id": response.model_id,
+                        "finish_reason": response.finish_reason,
+                        "usage": {
+                            "input_tokens": response.usage.input_tokens,
+                            "output_tokens": response.usage.output_tokens,
+                            "total_tokens": response.usage.total_tokens,
+                            "provenance": response.usage.provenance.value,
+                        },
+                        "cost": {
+                            "amount": str(response.cost.amount) if response.cost.amount is not None else None,
+                            "currency": response.cost.currency,
+                            "price_table_version": response.cost.price_table_version,
+                            "provenance": response.cost.provenance.value,
+                        },
+                        "attempts": [
+                            {
+                                "provider_id": attempt.provider_id,
+                                "model_id": attempt.model_id,
+                                "outcome": attempt.outcome,
+                                "duration_ms": round(attempt.duration_ms, 2),
+                                "error_category": attempt.error_category.value if attempt.error_category else None,
+                            }
+                            for attempt in response.attempts
+                        ],
+                        "citations": c_report,
+                        "trace_id": recorder.trace_id,
+                        "correlation_id": recorder.correlation_id,
+                    }
+                elif event.event_type == "error":
+                    error = event.error
+                    category = error.category.value if error else "unavailable"
+                    recorder.set_error(category)
+                    yield {
+                        "type": "error",
+                        "category": category,
+                        "message": error.safe_message if error else "The AI provider request failed.",
+                        "trace_id": recorder.trace_id,
+                        "correlation_id": recorder.correlation_id,
+                    }
+                    return
     except Exception as exc:  # noqa: BLE001 - sanitize dependency and transport failures.
         from finsight.llm.types import ProviderError
 
@@ -930,4 +1090,14 @@ async def stream_research_chat(
         else:
             category = "unavailable"
             message = "Research chat is unavailable. Check API, Ollama, and provider settings."
-        yield {"type": "error", "category": category, "message": message}
+        recorder.set_error(category)
+        yield {
+            "type": "error",
+            "category": category,
+            "message": message,
+            "trace_id": recorder.trace_id,
+            "correlation_id": recorder.correlation_id,
+        }
+    finally:
+        trace, spans = recorder.finish()
+        get_observability_service().record_trace(trace, spans)

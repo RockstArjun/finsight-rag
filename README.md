@@ -2,7 +2,7 @@
 
 FinSight is an evolving portfolio project for researching public-company filings with evidence-backed answers. The project is being developed in six staged modules, starting with retrieval quality and progressing toward provider reliability, controlled workflows, tenant security, observability, and deployment.
 
-> **Current state:** Modules 1–4 are implemented on the current feature branch: retrieval workbench and evaluation (Module 1), local-first multi-provider AI gateway (Module 2), bounded agent runtime with PostgreSQL durable run storage (Module 3), and multi-tenant enterprise authentication, RBAC, private documents, quotas, and audit logging (Module 4). See [current state](docs/CURRENT_STATE.md) and the module-specific guides for limitations.
+> **Current state:** Modules 1–5 are implemented on the current feature branch: retrieval workbench and evaluation (Module 1), local-first multi-provider AI gateway (Module 2), bounded agent runtime with PostgreSQL durable run storage (Module 3), multi-tenant enterprise authentication/RBAC/quotas/audit (Module 4), and end-to-end AI observability with tracing, citation validation, and alerting (Module 5). See [current state](docs/CURRENT_STATE.md) and the module-specific guides for limitations.
 
 ## Product goal
 
@@ -29,8 +29,10 @@ Each module has a problem statement, bounded scope, learning outcomes, and evide
 - [Module 2 gateway plan and implementation](docs/modules/MODULE_2_MULTI_PROVIDER_GATEWAY.md)
 - [Module 3 controlled agent runtime](docs/modules/MODULE_3_CONTROLLED_AGENT_RUNTIME.md)
 - [Module 4 enterprise backend](docs/modules/MODULE_4_ENTERPRISE_BACKEND.md)
+- [Module 5 AI observability](docs/modules/MODULE_5_AI_OBSERVABILITY.md)
 - [Module 3 feature specification](specs/004-controlled-agent-runtime/spec.md)
 - [Module 4 feature specification](specs/005-enterprise-backend/spec.md)
+- [Module 5 feature specification](specs/006-ai-observability/spec.md)
 - [Current implementation assessment](docs/CURRENT_STATE.md)
 - [CI, pull request, and branch rules guide](docs/CI_AND_PULL_REQUESTS.md)
 - [Industry landscape](docs/INDUSTRY_LANDSCAPE.md)
@@ -137,3 +139,9 @@ For durable run history and idempotency across API restarts, set `AGENT_RUN_DATA
 Module 4 adds optional opt-in multi-tenant authentication (`AUTH_ENABLED=true`), RBAC (`viewer`, `analyst`, `admin`), API keys, private tenant document ownership alongside the shared public SEC corpus, daily org quotas (`retrieval`, `chat`, `agent_run`), org-scoped agent runs & retention purging, sanitized audit logging, and the React Sign-in + Workspace Admin panels. All PostgreSQL tables live in the single `finsight` database (`ENTERPRISE_DATABASE_URL`, falling back to `AGENT_RUN_DATABASE_URL`).
 
 See [Module 4 Enterprise Backend](docs/modules/MODULE_4_ENTERPRISE_BACKEND.md) and `scripts/bootstrap_enterprise.py` to seed an organization and initial credentials.
+
+## AI Observability (Module 5)
+
+Module 5 adds end-to-end W3C/OTLP-compatible tracing across API requests (`X-Correlation-ID`), retrieval, reranking, agent transitions, provider fallback attempts, and citation validation (`validate_citations`). Telemetry traces, spans, and per-org alert rules persist in the single `finsight` PostgreSQL database (`OBSERVABILITY_DATABASE_URL`, falling back to `ENTERPRISE_DATABASE_URL` / `AGENT_RUN_DATABASE_URL`), with optional best-effort export to `OTEL_EXPORTER_OTLP_ENDPOINT` and a tenant-scoped React **Observability** dashboard for `analyst` and `admin` roles.
+
+See [Module 5 AI Observability](docs/modules/MODULE_5_AI_OBSERVABILITY.md) for redaction guarantees, alert thresholds, and retention details.

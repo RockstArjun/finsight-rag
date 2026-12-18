@@ -1,13 +1,20 @@
 import type { ReactNode } from 'react'
 import type { Health, Principal } from '../api/types'
 
-export type WorkbenchPage = 'retrieval' | 'evaluation' | 'gateway' | 'agents' | 'admin'
+export type WorkbenchPage =
+  | 'retrieval'
+  | 'evaluation'
+  | 'gateway'
+  | 'agents'
+  | 'observability'
+  | 'admin'
 
 const navigation: { id: WorkbenchPage; label: string; icon: string }[] = [
   { id: 'retrieval', label: 'Retrieval lab', icon: '⌕' },
   { id: 'evaluation', label: 'Evaluation review', icon: '◫' },
   { id: 'gateway', label: 'AI research chat', icon: '✳' },
   { id: 'agents', label: 'Agent runtime', icon: '◇' },
+  { id: 'observability', label: 'Observability', icon: '◎' },
   { id: 'admin', label: 'Workspace admin', icon: '⚙' },
 ]
 

@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import StreamingResponse
 
-from finsight.api import auth, services
+from finsight.api import auth, observability, services
 from finsight.api.auth import (
     auth_enabled,
     get_current_principal,
@@ -19,6 +19,7 @@ from finsight.api.auth import (
 from finsight.api.schemas import (
     AgentRunRequest,
     AgentRunResponse,
+    AlertThresholdsResponse,
     ApiKeyPublicResponse,
     AuditEventResponse,
     AuthMeResponse,
@@ -37,16 +38,21 @@ from finsight.api.schemas import (
     JudgmentResponse,
     LoginRequest,
     LoginResponse,
+    ObservabilitySummaryResponse,
     PrincipalResponse,
     PrivateDocumentResponse,
     PurgeRunsRequest,
     PurgeRunsResponse,
+    PurgeTelemetryRequest,
+    PurgeTelemetryResponse,
     QuotaStatusResponse,
     ResearchChatRequest,
     RevokeApiKeyResponse,
     RotateApiKeyResponse,
     SearchRequest,
     SearchResponse,
+    TraceDetailResponse,
+    UpdateAlertThresholdsRequest,
     UpdateQuotaRequest,
 )
 from finsight.enterprise.models import (
@@ -74,6 +80,8 @@ _PERM_EVAL_READ = Depends(require_permission("evaluation:read"))
 _PERM_EVAL_WRITE = Depends(require_permission("evaluation:write"))
 _PERM_GATEWAY_READ = Depends(require_permission("gateway:read"))
 _PERM_GATEWAY_CHAT = Depends(require_permission("gateway:chat"))
+_PERM_OBS_READ = Depends(require_permission("observability:read"))
+_PERM_OBS_MANAGE = Depends(require_permission("observability:manage"))
 
 
 def _accepts_kwarg(fn: Any, kwarg: str) -> bool:
@@ -236,6 +244,94 @@ def admin_list_audit(
     resolved = resolve_route_principal(principal)
     events = auth.get_enterprise_service().list_audit_events(resolved, limit=limit, action=action)
     return [AuditEventResponse.model_validate(event) for event in events]
+
+
+@router.get("/observability/summary", response_model=ObservabilitySummaryResponse)
+def observability_summary(
+    hours: int = Query(default=24, ge=1, le=720),
+    principal: Principal = _PERM_OBS_READ,
+) -> ObservabilitySummaryResponse:
+    resolved = resolve_route_principal(principal)
+    eval_metrics = services.evaluation_report().get("metrics") or {}
+    payload = observability.get_observability_service().get_summary(
+        resolved.org_id,
+        hours=hours,
+        latest_eval_metrics=eval_metrics,
+    )
+    return ObservabilitySummaryResponse.model_validate(payload)
+
+
+@router.get("/observability/traces")
+def observability_list_traces(
+    limit: int = Query(default=50, ge=1, le=200),
+    status: str | None = Query(default=None),
+    operation: str | None = Query(default=None),
+    correlation_id: str | None = Query(default=None),
+    principal: Principal = _PERM_OBS_READ,
+):
+    resolved = resolve_route_principal(principal)
+    return observability.get_observability_service().list_traces(
+        resolved.org_id,
+        limit=limit,
+        status=status,
+        operation=operation,
+        correlation_id=correlation_id,
+    )
+
+
+@router.get("/observability/traces/{trace_id}", response_model=TraceDetailResponse)
+def observability_get_trace(
+    trace_id: str,
+    principal: Principal = _PERM_OBS_READ,
+) -> TraceDetailResponse:
+    resolved = resolve_route_principal(principal)
+    detail = observability.get_observability_service().get_trace_detail(resolved.org_id, trace_id)
+    if detail is None:
+        raise HTTPException(status_code=404, detail="Trace was not found.")
+    return TraceDetailResponse.model_validate(detail)
+
+
+@router.get("/observability/traces/{trace_id}/otlp")
+def observability_get_trace_otlp(
+    trace_id: str,
+    principal: Principal = _PERM_OBS_READ,
+):
+    resolved = resolve_route_principal(principal)
+    otlp = observability.get_observability_service().get_trace_otlp(resolved.org_id, trace_id)
+    if otlp is None:
+        raise HTTPException(status_code=404, detail="Trace was not found.")
+    return otlp
+
+
+@router.put("/observability/thresholds", response_model=AlertThresholdsResponse)
+def observability_update_thresholds(
+    request: UpdateAlertThresholdsRequest,
+    principal: Principal = _PERM_OBS_MANAGE,
+) -> AlertThresholdsResponse:
+    resolved = resolve_route_principal(principal)
+    updated = observability.get_observability_service().update_thresholds(
+        resolved.org_id,
+        max_p95_latency_ms=request.max_p95_latency_ms,
+        max_error_rate_pct=request.max_error_rate_pct,
+        max_fallback_rate_pct=request.max_fallback_rate_pct,
+        min_citation_coverage_pct=request.min_citation_coverage_pct,
+        max_daily_cost_usd=request.max_daily_cost_usd,
+        retention_days=request.retention_days,
+    )
+    return AlertThresholdsResponse.model_validate(updated)
+
+
+@router.post("/observability/purge", response_model=PurgeTelemetryResponse)
+def observability_purge(
+    request: PurgeTelemetryRequest | None = None,
+    principal: Principal = _PERM_OBS_MANAGE,
+) -> PurgeTelemetryResponse:
+    resolved = resolve_route_principal(principal)
+    older_than_days = request.older_than_days if request is not None else None
+    result = observability.get_observability_service().purge_expired(
+        resolved.org_id, older_than_days=older_than_days
+    )
+    return PurgeTelemetryResponse.model_validate(result)
 
 
 @router.post("/agents/runs", response_model=AgentRunResponse, status_code=202)

@@ -30,6 +30,8 @@ export type SearchResponse = {
   results: Evidence[]
   timings_ms: Record<string, number>
   snapshot_id?: string | null
+  trace_id?: string | null
+  correlation_id?: string | null
 }
 
 export type Health = {
@@ -42,6 +44,7 @@ export type Health = {
   agent_run_store?: string | null
   auth_enabled?: boolean
   enterprise_store?: string
+  observability_store?: string
 }
 
 export type Role = 'viewer' | 'analyst' | 'admin'
@@ -264,4 +267,99 @@ export type AgentRun = {
   error?: string | null
   created_at: number
   updated_at: number
+  trace_id?: string | null
+  correlation_id?: string | null
+}
+
+export type TelemetrySpan = {
+  span_id: string
+  trace_id: string
+  parent_span_id?: string | null
+  org_id: string
+  name: string
+  kind: string
+  status: 'ok' | 'error' | 'cancelled'
+  duration_ms: number
+  attributes: Record<string, unknown>
+  started_at: number
+  ended_at: number
+}
+
+export type TelemetryTrace = {
+  trace_id: string
+  correlation_id: string
+  org_id: string
+  user_id?: string | null
+  operation: string
+  endpoint: string
+  status: 'ok' | 'error' | 'cancelled'
+  error_category?: string | null
+  duration_ms: number
+  input_tokens: number
+  output_tokens: number
+  total_tokens: number
+  cost_usd: number
+  retry_count: number
+  fallback_used: boolean
+  citation_count: number
+  invalid_citation_count: number
+  citation_coverage: number
+  evidence_count: number
+  attributes: Record<string, unknown>
+  started_at: number
+  ended_at: number
+}
+
+export type TraceDetail = {
+  trace: TelemetryTrace
+  spans: TelemetrySpan[]
+}
+
+export type AlertThresholds = {
+  org_id: string
+  max_p95_latency_ms: number
+  max_error_rate_pct: number
+  max_fallback_rate_pct: number
+  min_citation_coverage_pct: number
+  max_daily_cost_usd: number
+  retention_days: number
+  updated_at: number
+}
+
+export type ActiveAlert = {
+  metric: string
+  severity: 'warning' | 'critical'
+  message: string
+  observed_value: number
+  threshold_value: number
+}
+
+export type ObservabilitySummary = {
+  org_id: string
+  window_hours: number
+  total_traces: number
+  error_count: number
+  cancelled_count: number
+  error_rate_pct: number
+  fallback_count: number
+  fallback_rate_pct: number
+  retry_count: number
+  p50_latency_ms: number
+  p95_latency_ms: number
+  avg_latency_ms: number
+  stage_avg_ms: Record<string, number>
+  input_tokens: number
+  output_tokens: number
+  total_tokens: number
+  total_cost_usd: number
+  avg_citation_coverage_pct: number
+  invalid_citation_count: number
+  latest_eval_metrics: Record<string, number | null>
+  thresholds: AlertThresholds
+  alerts: ActiveAlert[]
+}
+
+export type PurgeTelemetryResponse = {
+  purged_count: number
+  cutoff: string
 }

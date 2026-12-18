@@ -34,6 +34,8 @@ class SearchResponse(BaseModel):
     results: list[Evidence]
     timings_ms: dict[str, float]
     snapshot_id: str | None = None
+    trace_id: str | None = None
+    correlation_id: str | None = None
 
 
 class HealthResponse(BaseModel):
@@ -46,6 +48,7 @@ class HealthResponse(BaseModel):
     agent_run_store: str | None = None
     auth_enabled: bool = False
     enterprise_store: str = "disabled"
+    observability_store: str = "memory"
 
 
 class EvaluationStatus(BaseModel):
@@ -173,6 +176,8 @@ class AgentRunResponse(BaseModel):
     status: Literal["queued", "running", "retrieving", "synthesizing", "completed", "failed", "cancelled"]
     org_id: str | None = None
     user_id: str | None = None
+    trace_id: str | None = None
+    correlation_id: str | None = None
     trace: list[dict[str, Any]] = Field(default_factory=list)
     evidence: list[dict[str, Any]] = Field(default_factory=list)
     calculations: list[dict[str, Any]] = Field(default_factory=list)
@@ -305,3 +310,109 @@ class AuditEventResponse(BaseModel):
     outcome: str
     metadata: dict[str, Any] = Field(default_factory=dict)
     created_at: float
+
+
+class TelemetrySpanResponse(BaseModel):
+    span_id: str
+    trace_id: str
+    parent_span_id: str | None = None
+    org_id: str
+    name: str
+    kind: str
+    status: str
+    duration_ms: float
+    attributes: dict[str, Any] = Field(default_factory=dict)
+    started_at: float
+    ended_at: float
+
+
+class TelemetryTraceResponse(BaseModel):
+    trace_id: str
+    correlation_id: str
+    org_id: str
+    user_id: str | None = None
+    operation: str
+    endpoint: str
+    status: str
+    error_category: str | None = None
+    duration_ms: float
+    input_tokens: int
+    output_tokens: int
+    total_tokens: int
+    cost_usd: float
+    retry_count: int
+    fallback_used: bool
+    citation_count: int
+    invalid_citation_count: int
+    citation_coverage: float
+    evidence_count: int
+    attributes: dict[str, Any] = Field(default_factory=dict)
+    started_at: float
+    ended_at: float
+
+
+class TraceDetailResponse(BaseModel):
+    trace: TelemetryTraceResponse
+    spans: list[TelemetrySpanResponse]
+
+
+class AlertThresholdsResponse(BaseModel):
+    org_id: str
+    max_p95_latency_ms: float
+    max_error_rate_pct: float
+    max_fallback_rate_pct: float
+    min_citation_coverage_pct: float
+    max_daily_cost_usd: float
+    retention_days: int
+    updated_at: float
+
+
+class UpdateAlertThresholdsRequest(BaseModel):
+    max_p95_latency_ms: float | None = Field(default=None, gt=0, le=600_000)
+    max_error_rate_pct: float | None = Field(default=None, ge=0, le=100)
+    max_fallback_rate_pct: float | None = Field(default=None, ge=0, le=100)
+    min_citation_coverage_pct: float | None = Field(default=None, ge=0, le=100)
+    max_daily_cost_usd: float | None = Field(default=None, ge=0, le=100_000)
+    retention_days: int | None = Field(default=None, ge=1, le=3650)
+
+
+class ActiveAlertResponse(BaseModel):
+    metric: str
+    severity: Literal["warning", "critical"]
+    message: str
+    observed_value: float
+    threshold_value: float
+
+
+class ObservabilitySummaryResponse(BaseModel):
+    org_id: str
+    window_hours: int
+    total_traces: int
+    error_count: int
+    cancelled_count: int
+    error_rate_pct: float
+    fallback_count: int
+    fallback_rate_pct: float
+    retry_count: int
+    p50_latency_ms: float
+    p95_latency_ms: float
+    avg_latency_ms: float
+    stage_avg_ms: dict[str, float] = Field(default_factory=dict)
+    input_tokens: int
+    output_tokens: int
+    total_tokens: int
+    total_cost_usd: float
+    avg_citation_coverage_pct: float
+    invalid_citation_count: int
+    latest_eval_metrics: dict[str, float | None] = Field(default_factory=dict)
+    thresholds: AlertThresholdsResponse
+    alerts: list[ActiveAlertResponse] = Field(default_factory=list)
+
+
+class PurgeTelemetryRequest(BaseModel):
+    older_than_days: int | None = Field(default=None, ge=0, le=3650)
+
+
+class PurgeTelemetryResponse(BaseModel):
+    purged_count: int
+    cutoff: str
