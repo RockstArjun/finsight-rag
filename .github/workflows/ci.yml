@@ -41,7 +41,7 @@ jobs:
       - run: pip-audit --no-deps --disable-pip -r requirements-api.lock
       - run: pip-audit --no-deps --disable-pip -r requirements.lock
       - name: Trivy filesystem scan
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -59,7 +59,7 @@ jobs:
       - name: Build Web image
         run: docker build -t finsight-web:ci ./web
       - name: Trivy API image scan
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
         with:
           scan-type: image
           image-ref: finsight-api:ci
@@ -67,7 +67,7 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
       - name: Trivy Web image scan
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
         with:
           scan-type: image
           image-ref: finsight-web:ci
