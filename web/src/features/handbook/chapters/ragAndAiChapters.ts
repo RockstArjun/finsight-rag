@@ -223,9 +223,18 @@ Chunk Y (Dense rank 8 only):
             files: ['docs/guides/ADVANCED_RETRIEVAL.md'],
           },
           {
+            label: 'Interactive Playground & Live Qrel Preview',
+            detail:
+              'Test Recall@5, MRR, and nDCG@5 live inside `/evaluation` by reordering simulated passages (`↑`/`↓`) or toggling 0–3 grades via pure TypeScript math matching `src/finsight/evaluation/metrics.py`, then inspect per-query cross-mode failures in our 21 KB compacted benchmark report.',
+            files: [
+              'src/finsight/evaluation/metrics.py',
+              'web/src/features/evaluation/metricsMath.ts',
+            ],
+          },
+          {
             label: 'Honest Error Analysis Over Vanity Numbers',
             detail:
-              'Benchmark `eval_007` exposed an Item 7 exact-section filter mismatch from earlier fallback-parsed HTML filings—recorded transparently in `CURRENT_STATE.md` rather than hidden.',
+              'Benchmark `eval_007` exposed an Item 7 exact-section filter mismatch from earlier fallback-parsed HTML filings—visible directly inside the Benchmark Visualizer per-query table and documented transparently in `CURRENT_STATE.md`.',
             files: ['docs/CURRENT_STATE.md', 'src/finsight/evaluation/metrics.py'],
           },
         ],
@@ -266,11 +275,11 @@ Chunk Y (Dense rank 8 only):
    nDCG@3 = 5.916 / 8.893 = 0.665`,
     },
     tryIt: {
-      title: 'Grade Evidence Inside Evaluation Review (`/evaluation`)',
+      title: 'Experiment inside the Evaluation Learning Lab (`/evaluation`)',
       actions: [
-        'Navigate to Evaluation review (`/evaluation`) and pick `eval_001` from the query list.',
-        'If host Ollama is off, click BM25 sparse candidates to inspect passages offline without errors.',
-        'Notice how metrics read directly from finalized `reviewed_judgments` and never treat unreviewed source hints as ground truth.',
+        'Use the Interactive Metric Playground at the top of `/evaluation`: pick "Buried Answer (#4)", reorder Rank #4 up to Rank #1, and watch MRR leap from 0.250 to 1.000.',
+        'Pick `eval_001` in Human Review (switching to BM25 if Ollama is offline) and watch the Live Score Preview calculate Recall@5, MRR, and nDCG@10 as you assign 0–3 grades.',
+        'Switch between `Recall@5`, `Recall@10`, `MRR`, and `nDCG@10` in the 4-Mode Benchmark Visualizer, filter per-query rows, and click `"Inspect & grade ↑"` to jump directly to any failing query.',
       ],
     },
     takeaways: [

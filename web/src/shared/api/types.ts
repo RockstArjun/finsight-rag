@@ -154,10 +154,32 @@ export type Evaluation = {
   message: string
 }
 
+export type EvaluationRunQuery = {
+  query_id: string
+  question: string
+  judgment_status: string
+  filters?: Filters
+  latency_ms?: number | null
+  error?: string | null
+  metrics: Record<string, number | null>
+  result_count?: number
+}
+
+export type EvaluationRunSummary = {
+  mode: string
+  metrics: Record<string, number | null>
+  median_latency_ms?: number | null
+  p95_latency_ms?: number | null
+  error_count?: number
+  queries?: EvaluationRunQuery[]
+}
+
 export type EvaluationReport = {
   status: string
+  dataset_version?: string
+  snapshot_id?: string | null
   metrics: Record<string, number | null>
-  runs: { mode: string; metrics: Record<string, number | null> }[]
+  runs: EvaluationRunSummary[]
   coverage: Record<string, number>
   caveats: string[]
 }

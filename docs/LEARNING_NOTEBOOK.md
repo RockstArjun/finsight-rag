@@ -41,6 +41,12 @@ We keep permanent project invariants in [`AGENTS.md`](../AGENTS.md), [`.specify/
 - Private uploaded chunks are stamped with `tenant_id` in Qdrant/BM25 and filtered **server-side** — even if `northstar` searches for the exact same title as `acme`, Northstar never sees Acme's private memo.
 - **Developer Onboarding Fix**: Cloning a repo shouldn't leave learners stuck on a blank Login form. FastAPI `lifespan` automatically runs `bootstrap_enterprise_on_startup()` in `development` mode to idempotently seed `acme` (`admin`, `analyst`, `viewer`) and `northstar` (`partner`) in PostgreSQL, while automatically opting out when `FINSIGHT_ENV=production`.
 
+### Lesson 5: Instant Evaluation Telemetry & Parity Metrics Math (Spec `010`)
+- **The Problem**: Storing full chunk texts for 24 candidates × 13 queries × 4 modes made `data/evaluation/reports/latest.json` balloon to **3.7 MB**. Returning that entire JSON blob verbatim on every `/evaluation` page load slowed parsing unnecessarily, while learners still had no intuitive way to feel how Recall@K, MRR, and nDCG differ.
+- **How FinSight Solves It**:
+  1. `services.evaluation_report()` projects `runs[].queries[]` down to **~21 KB** (99.4% smaller!) by keeping `query_id`, `question`, `judgment_status`, `filters`, `latency_ms`, `error`, `metrics`, and `result_count` while computing `median_latency_ms` and `p95_latency_ms` per retrieval mode.
+  2. [`web/src/features/evaluation/metricsMath.ts`](../web/src/features/evaluation/metricsMath.ts) mirrors [`src/finsight/evaluation/metrics.py`](../src/finsight/evaluation/metrics.py) bit-for-bit in TypeScript so the **Interactive Metric Playground** and **Live Rubric Score Preview** recalculate at 60fps completely offline.
+
 ---
 
 ## Part 3 — Real Engineering Bugs Solved & Lessons Learned
@@ -55,12 +61,13 @@ We keep permanent project invariants in [`AGENTS.md`](../AGENTS.md), [`.specify/
 | Trivy / GitHub Action tag resolution error | Pinned floating action tag broke CI | Pin supply-chain actions by full commit SHA and verify `npm audit --audit-level=high` on every JS package addition (like `mermaid`). |
 | Sticky TOC scrolled off screen inside long Handbook | Ancestor `.app-shell` and `.handbook-public-shell` used `overflow-x: hidden`, which silently converts an ancestor into a scroll container and breaks CSS `position: sticky` | Replace `overflow-x: hidden` with `overflow-x: clip`, make `.handbook-toc` a bounded sticky flex column (`max-height: calc(100vh - ...)`), and scroll `.handbook-toc-list` independently so search & chapters stay pinned at the top. |
 | `401 Unauthorized` on starter accounts after UI rebuild | Running bare `docker compose up -d web` triggered `depends_on: api` and recreated `finsight-api` without `SECRETS_MANAGER_SECRET_ID`, flipping Postgres from Floci RDS (`7001`) to host `:5432` | Use `npm run up:build` (or `--no-deps --build web` for UI-only rebuilds) so `finsight-api` keeps its cloud Secrets Manager / Floci RDS / Redis wiring intact. |
+| 3.7 MB `GET /api/v1/evaluation/report` JSON payload | Benchmark report files saved full chunk prose (`results[]`) across all 4 modes and 13 queries (`1,248` chunk objects) and returned it unfiltered over HTTP | Project compact per-query metrics + `result_count` + `median_latency_ms` / `p95_latency_ms` in `services.evaluation_report()`, shrinking transfer size to **~21 KB** while preserving full CLI audit files on disk. |
 
 ---
 
 ## Part 4 — Interactive Learning Lab Roadmap (One by One)
 
 1. **Retrieval Lab (`specs/008`) — Done**: Live 5-stage clickable pipeline, 4 preset lessons, Corpus Explorer, side-by-side Strategy Compare (A vs B rank shifts), Learn Mode, Web Audio sound toggle, and BM25 offline fallback.
-2. **Public Platform Handbook & Starter Seeding (`specs/009`) — Active**: Unauthenticated book UI (`/handbook`), lazy-loaded Obsidian Mermaid diagrams, Interactive Project Folder Map, 1-click Starter Role credentials auto-seeded in PostgreSQL, `AGENTS.md`, Constitution `v1.1.0`, and clean user-facing terminology.
-3. **Next Up (`feat/010-evaluation-learning-lab`)**: Interactive **Evaluation Review** visualizer explaining MRR, Recall@K, nDCG@K, confusion/rank-gain breakdowns, and hands-on qrel grading.
-4. **Following**: AI Gateway Stream & Fallback Visualizer -> Controlled Agent State Machine Stepper -> OpenTelemetry Trace Waterfall Lab -> RBAC & Tenant Isolation Playground.
+2. **Public Platform Handbook & Starter Seeding (`specs/009`) — Done**: Unauthenticated book UI (`/handbook`), lazy-loaded Obsidian Mermaid diagrams, Interactive Project Folder Map, 1-click Starter Role credentials auto-seeded in PostgreSQL, `AGENTS.md`, Constitution `v1.1.0`, and clean user-facing terminology.
+3. **Evaluation Learning Lab (`specs/010`) — Done**: Interactive **Metric Playground** (`Recall@5`, `MRR`, `nDCG@5`), **Guided 0–3 Rubric + Live Score Preview**, **4-Mode Benchmark Visualizer & Per-Query Explorer**, and **~20 KB compacted report API** with latency telemetry.
+4. **Next Up (`feat/011-ai-gateway-lab`)**: AI Gateway Stream & Fallback Visualizer -> Controlled Agent State Machine Stepper -> OpenTelemetry Trace Waterfall Lab -> RBAC & Tenant Isolation Playground.
