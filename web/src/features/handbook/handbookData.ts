@@ -588,15 +588,69 @@ export const PROJECT_FOLDER_MAP: ProjectFolderNode[] = [
       'Offline 1:1 TypeScript metric parity, GPU-composited comparison bars, and live draft qrel score preview.',
   },
   {
+    path: 'web/src/features/ai-gateway/',
+    category: 'Frontend',
+    purpose:
+      'AI Gateway Learning Lab with offline failover & double-billing guard simulator, YAML token cost estimator, SSE frame timeline inspector, and grounded citation audit.',
+    keyFiles: [
+      'AiGatewayPage.tsx',
+      'gatewaySim.ts',
+      'components/GatewayLabSandbox.tsx',
+      'components/SseStreamTimeline.tsx',
+      'components/GroundedAnswerView.tsx',
+    ],
+    patternTaught:
+      'Retry/timeout billing safety, real-time SSE wire transparency, and citation audit linking.',
+  },
+  {
+    path: 'web/src/features/agent-runtime/',
+    category: 'Frontend',
+    purpose:
+      'Controlled Agent Learning Lab featuring a clickable state machine visualizer, 4-scenario step replay, Python math parity calculators, and ALLOWED_TOOLS policy tester.',
+    keyFiles: [
+      'AgentRuntimePage.tsx',
+      'agentSim.ts',
+      'components/StateMachineVisualizer.tsx',
+      'components/AgentWalkthroughSandbox.tsx',
+    ],
+    patternTaught:
+      'Bounded finite-state execution, deterministic arithmetic separation, and server tool allowlisting.',
+  },
+  {
+    path: 'web/src/features/observability/',
+    category: 'Frontend',
+    purpose:
+      'AI Observability Learning Lab with offline Citation Validator (`citation_validator.py`), PII & Secret Redaction diff (`redaction.py`), and Gantt Span Waterfall inspector.',
+    keyFiles: [
+      'ObservabilityPage.tsx',
+      'observabilitySim.ts',
+      'components/ObservabilityLabSandbox.tsx',
+      'components/SpanWaterfallChart.tsx',
+    ],
+    patternTaught:
+      'Deterministic hallucination auditing, zero-secret telemetry sanitization, and OTel Gantt waterfall visibility.',
+  },
+  {
+    path: 'web/src/features/admin/',
+    category: 'Frontend',
+    purpose:
+      'Enterprise Governance & Security Lab featuring a 16-scope RBAC tester, cross-tenant Qdrant/BM25 boundary demo, SHA-256 key rotation stepper, and GPU quota bars.',
+    keyFiles: ['AdminPage.tsx', 'enterpriseSim.ts', 'components/EnterpriseLabSandbox.tsx'],
+    patternTaught:
+      'Fail-closed RBAC policies, server-side tenant chunk isolation, and one-time secret key hashing.',
+  },
+  {
     path: 'specs/ & .specify/',
     category: 'Spec Kit',
     purpose:
-      'Project Constitution (v1.1.0) and chronological GitHub Spec Kit specs (001 through 010) from spec -> plan -> tasks.',
+      'Project Constitution (v1.1.0) and chronological GitHub Spec Kit specs (001 through 012) from spec -> plan -> tasks.',
     keyFiles: [
       '.specify/memory/constitution.md',
       'specs/008-educational-retrieval-lab/spec.md',
       'specs/009-public-platform-handbook/spec.md',
       'specs/010-evaluation-learning-lab/spec.md',
+      'specs/011-gateway-and-agent-labs/spec.md',
+      'specs/012-observability-and-enterprise-labs/spec.md',
     ],
     patternTaught:
       'Disciplined spec-driven AI engineering where every capability starts with clear contracts.',

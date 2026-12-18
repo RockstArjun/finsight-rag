@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { motion } from 'framer-motion'
 import {
   cancelAgentRun,
   createAgentRun,
@@ -6,6 +7,11 @@ import {
   getGatewayCatalog,
 } from '../../shared/api/client'
 import type { AgentRun, AgentWorkflow, GatewayCatalog } from '../../shared/api/types'
+import { LearnBanner } from '../../shared/components/LearnBanner'
+import { useSound } from '../../shared/sound/useSound'
+import { AGENT_GUIDED_PRESETS } from './agentSim'
+import { AgentWalkthroughSandbox } from './components/AgentWalkthroughSandbox'
+import { StateMachineVisualizer } from './components/StateMachineVisualizer'
 
 const terminal = new Set(['completed', 'failed', 'cancelled'])
 
@@ -19,9 +25,12 @@ export function AgentRuntimePage() {
   const [startValue, setStartValue] = useState('100')
   const [endValue, setEndValue] = useState('110')
   const [run, setRun] = useState<AgentRun | null>(null)
+  const [lastIdempotencyKey, setLastIdempotencyKey] = useState('')
   const [catalog, setCatalog] = useState<GatewayCatalog | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [showSandbox, setShowSandbox] = useState(true)
+  const { playClick, playSuccess, playError, playToggle } = useSound()
 
   useEffect(() => {
     getGatewayCatalog()
@@ -45,6 +54,8 @@ export function AgentRuntimePage() {
     event.preventDefault()
     setBusy(true)
     setError('')
+    const idemKey = crypto.randomUUID()
+    setLastIdempotencyKey(idemKey)
     try {
       const scopes =
         workflow === 'comparison'
@@ -65,18 +76,24 @@ export function AgentRuntimePage() {
         : []
       const created = await createAgentRun(
         { workflow, query, scopes, calculations, max_steps: 8, deadline_seconds: 120, top_k: 5 },
-        crypto.randomUUID(),
+        idemKey,
       )
       setRun(created)
+      if (created.status === 'failed') playError()
+      else playSuccess()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not start the agent run.')
+      playError()
     } finally {
       setBusy(false)
     }
   }
 
   async function cancel() {
-    if (run) setRun(await cancelAgentRun(run.run_id))
+    if (run) {
+      playClick()
+      setRun(await cancelAgentRun(run.run_id))
+    }
   }
 
   const providers = catalog?.providers ?? []
@@ -90,16 +107,87 @@ export function AgentRuntimePage() {
           <h1>
             Research with <em>guardrails.</em>
           </h1>
-          <p>See each approved tool call, evidence source, calculation, and workflow state.</p>
+          <p>
+            Explore bounded agent transitions and deterministic Python tools interactively, or run
+            real workflows backed by PostgreSQL &amp; Redis.
+          </p>
         </div>
         <div className="snapshot">
           <small>AVAILABLE AI PROVIDERS</small>
           <b>{providers.filter((provider) => provider.ready).length}</b>
         </div>
       </div>
+      <LearnBanner
+        conceptTag="AGENT RUNTIME LAB"
+        title="How Bounded State Machines Tame Agent Reliability"
+        summary="Rather than letting an LLM write arbitrary loops, FinSight steps strictly through validated states (`queued` -> `running` -> `retrieving` -> `synthesizing` -> terminal) under hard ceilings (`<= 4` company scopes, `<= 12` steps, `<= 300s`). Math runs inside pure Python calculators, zero-evidence queries abstain honestly, and Idempotency-Keys prevent duplicate execution."
+        takeaways={[
+          'State transitions are checked by `_ALLOWED_TRANSITIONS` — completed, cancelled, or failed runs cannot mutate again.',
+          'Tool allowlisting (`ALLOWED_TOOLS`) restricts runs strictly to read-only filing search and financial calculators.',
+          'Dual-company comparison queries each issuer separately so large tickers never starve smaller ones.',
+        ]}
+        codeRefs={[
+          { label: 'engine.py', path: 'src/finsight/runtime/engine.py' },
+          { label: 'financial_calculator.py', path: 'src/finsight/tools/financial_calculator.py' },
+          { label: 'postgres_store.py', path: 'src/finsight/runtime/postgres_store.py' },
+        ]}
+      />
+      <motion.section
+        className="eval-playground"
+        aria-label="Interactive Agent Runtime Lab"
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2, ease: 'easeOut' }}
+      >
+        <div className="playground-header">
+          <div>
+            <div className="panel-label">
+              <span>SANDBOX</span> STATE MACHINE WALKTHROUGH &amp; CALCULATOR TOOLS
+            </div>
+            <p className="corpus-sub">
+              Step through 4 real agent execution patterns offline, or test FinSight’s Python math
+              and tool allowlist rules directly.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="corpus-toggle-btn"
+            aria-expanded={showSandbox}
+            onClick={() => {
+              const next = !showSandbox
+              playToggle(next)
+              setShowSandbox(next)
+            }}
+          >
+            {showSandbox ? 'Hide agent lab' : 'Open agent lab'}
+          </button>
+        </div>
+        {showSandbox && <AgentWalkthroughSandbox />}
+      </motion.section>
       <section className="search-panel" aria-labelledby="agent-run-heading">
         <div className="panel-label" id="agent-run-heading">
           <span>01</span> CONFIGURE A BOUNDED RUN
+        </div>
+        <div className="guided-presets-row" role="group" aria-label="Guided workflow presets">
+          <small>WORKFLOW PRESETS:</small>
+          {AGENT_GUIDED_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              className="facet-pill"
+              onClick={() => {
+                playClick()
+                setWorkflow(preset.workflow)
+                setTickers(preset.tickers)
+                setCalculation(preset.calculation)
+                setStartValue(preset.startValue)
+                setEndValue(preset.endValue)
+                setQuery(preset.query)
+              }}
+            >
+              {preset.label}
+            </button>
+          ))}
         </div>
         <form onSubmit={start}>
           <label>
@@ -107,7 +195,10 @@ export function AgentRuntimePage() {
             <select
               aria-label="Agent workflow"
               value={workflow}
-              onChange={(event) => setWorkflow(event.target.value as AgentWorkflow)}
+              onChange={(event) => {
+                playClick()
+                setWorkflow(event.target.value as AgentWorkflow)
+              }}
             >
               <option value="research">Financial research</option>
               <option value="comparison">Filing comparison</option>
@@ -118,7 +209,10 @@ export function AgentRuntimePage() {
               aria-label="Include deterministic growth calculation"
               type="checkbox"
               checked={calculation}
-              onChange={(event) => setCalculation(event.target.checked)}
+              onChange={(event) => {
+                playToggle(event.target.checked)
+                setCalculation(event.target.checked)
+              }}
             />
             Include a deterministic growth calculation
           </label>
@@ -195,6 +289,9 @@ export function AgentRuntimePage() {
                 <p>
                   Run {run.run_id} · <b>{run.status}</b>
                 </p>
+                {lastIdempotencyKey && (
+                  <span className="snapshot-chip">Idempotency-Key: {lastIdempotencyKey}</span>
+                )}
               </div>
               {!terminal.has(run.status) && (
                 <button className="secondary-button" onClick={cancel}>
@@ -207,6 +304,12 @@ export function AgentRuntimePage() {
                 {run.error}
               </div>
             )}
+            <StateMachineVisualizer
+              currentStatus={run.status}
+              trace={run.trace}
+              stepsUsed={run.trace.length}
+              maxSteps={8}
+            />
             <ol className="agent-trace">
               {run.trace.map((step) => (
                 <li key={step.sequence}>

@@ -47,6 +47,20 @@ We keep permanent project invariants in [`AGENTS.md`](../AGENTS.md), [`.specify/
   1. `services.evaluation_report()` projects `runs[].queries[]` down to **~21 KB** (99.4% smaller!) by keeping `query_id`, `question`, `judgment_status`, `filters`, `latency_ms`, `error`, `metrics`, and `result_count` while computing `median_latency_ms` and `p95_latency_ms` per retrieval mode.
   2. [`web/src/features/evaluation/metricsMath.ts`](../web/src/features/evaluation/metricsMath.ts) mirrors [`src/finsight/evaluation/metrics.py`](../src/finsight/evaluation/metrics.py) bit-for-bit in TypeScript so the **Interactive Metric Playground** and **Live Rubric Score Preview** recalculate at 60fps completely offline.
 
+### Lesson 6: Gateway Double-Billing Guards, SSE Frame Provenance & Bounded Agent State Machines (Spec `011`)
+- **Why Naive Retries Lose Money & Streams Break UX**:
+  - When a cloud LLM request times out in flight, the remote server may STILL finish and bill it (`uncertain_outcome=true`). FinSight's `ChatGateway` refuses silent retries or fallback on timed-out requests—and refuses fallback if partial tokens already reached the browser (`text_started=true`).
+  - The `/gateway` **AI Gateway Learning Lab** exposes this live via [`gatewaySim.ts`](../web/src/features/ai-gateway/gatewaySim.ts), `configs/pricing.yaml` cost scaling, live SSE wire frame auditing, and clickable citation chips.
+- **Why Agent Workflows Use Explicit State Machines & Tool Allowlists**:
+  - Instead of an open `while True` loop, `AgentRuntime` enforces `_ALLOWED_TRANSITIONS`, `ALLOWED_TOOLS`, step budgets, and `Idempotency-Key` locks.
+  - The `/agents` **Controlled Agent Learning Lab** lets beginners step through 4 scenarios (`Research + Math`, `Comparison`, `Zero-Evidence Abstention`, `Cooperative Cancel`) and test blocked tools (`run_shell` -> `PermissionError`) offline via [`agentSim.ts`](../web/src/features/agent-runtime/agentSim.ts).
+
+### Lesson 7: Citation Auditing, PII Scrubbing, RBAC & Multi-Tenant Boundaries (Spec `012`)
+- **Observability Without Leaking Secrets (`/observability`)**:
+  - [`observabilitySim.ts`](../web/src/features/observability/observabilitySim.ts) mirrors `citation_validator.py` and `redaction.py` offline so learners can inject hallucinated `[ID ...]` citations (`coverage` drops immediately), compare raw secrets against `sanitize_telemetry_attributes()`, and click any span inside the Gantt waterfall chart (`SpanWaterfallChart.tsx`).
+- **Fail-Closed Governance Accessible Even in Local Dev (`/admin`)**:
+  - [`enterpriseSim.ts`](../web/src/features/admin/enterpriseSim.ts) powers interactive RBAC scope checks (`5/16` viewer -> `10/16` analyst -> `16/16` admin), cross-tenant chunk boundaries (`acme` vs `northstar` alongside shared public SEC filings), and SHA-256 key rotation steps right inside `/admin`.
+
 ---
 
 ## Part 3 — Real Engineering Bugs Solved & Lessons Learned
@@ -70,4 +84,5 @@ We keep permanent project invariants in [`AGENTS.md`](../AGENTS.md), [`.specify/
 1. **Retrieval Lab (`specs/008`) — Done**: Live 5-stage clickable pipeline, 4 preset lessons, Corpus Explorer, side-by-side Strategy Compare (A vs B rank shifts), Learn Mode, Web Audio sound toggle, and BM25 offline fallback.
 2. **Public Platform Handbook & Starter Seeding (`specs/009`) — Done**: Unauthenticated book UI (`/handbook`), lazy-loaded Obsidian Mermaid diagrams, Interactive Project Folder Map, 1-click Starter Role credentials auto-seeded in PostgreSQL, `AGENTS.md`, Constitution `v1.1.0`, and clean user-facing terminology.
 3. **Evaluation Learning Lab (`specs/010`) — Done**: Interactive **Metric Playground** (`Recall@5`, `MRR`, `nDCG@5`), **Guided 0–3 Rubric + Live Score Preview**, **4-Mode Benchmark Visualizer & Per-Query Explorer**, and **~20 KB compacted report API** with latency telemetry.
-4. **Next Up (`feat/011-ai-gateway-lab`)**: AI Gateway Stream & Fallback Visualizer -> Controlled Agent State Machine Stepper -> OpenTelemetry Trace Waterfall Lab -> RBAC & Tenant Isolation Playground.
+4. **AI Gateway & Controlled Agent Learning Labs (`specs/011`) — Done**: Offline Gateway failover/double-billing policy simulator, YAML token cost estimator, SSE frame timeline, verified citation audit + Agent state machine replay (`_ALLOWED_TRANSITIONS`), Python math parity calculator, and `ALLOWED_TOOLS` policy tester.
+5. **AI Observability & Enterprise Security Learning Labs (`specs/012`) — Done**: Interactive Citation Validator, PII Redaction diff, Gantt Span Waterfall chart (`/observability`) + 16-scope RBAC tester, cross-tenant Qdrant/BM25 boundary demo, SHA-256 key rotation walkthrough, and GPU quota bars (`/admin`). All 6 Interactive Learning Labs complete!

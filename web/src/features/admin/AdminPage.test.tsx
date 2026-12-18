@@ -182,4 +182,28 @@ describe('AdminPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /refresh audit log/i }))
     expect(client.listAuditEvents).toHaveBeenCalledWith(50, 'api_key')
   })
+
+  it('supports interactive RBAC scope testing, tenant isolation demo, and key rotation steps', () => {
+    render(<AdminPage authEnabled={false} principal={null} />)
+
+    // Default viewer grants 5 / 16 scopes and rejects admin:keys
+    expect(screen.getByTestId('rbac-granted-count')).toHaveTextContent('5 / 16 scopes granted')
+    expect(screen.getAllByText('403 FORBIDDEN')).toHaveLength(11)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Admin (Full Governance)' }))
+    expect(screen.getByTestId('rbac-granted-count')).toHaveTextContent('16 / 16 scopes granted')
+    expect(screen.queryByText('403 FORBIDDEN')).not.toBeInTheDocument()
+
+    // Switch to Tenant Isolation Demo
+    fireEvent.click(screen.getByRole('tab', { name: 'Tenant Isolation Demo' }))
+    expect(screen.getByText(/Acme Internal Margin Note/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Northstar Research (org=northstar)' }))
+    expect(screen.getByText(/tenant_id IS NULL OR tenant_id = 'northstar'/)).toBeInTheDocument()
+
+    // Switch to Key Hashing & Rotation tab (distinct from API keys live tab)
+    fireEvent.click(screen.getByRole('tab', { name: 'Key Hashing & Rotation' }))
+    fireEvent.click(screen.getByRole('button', { name: /STEP 03/i }))
+    expect(screen.getByText(/Single atomic DB transaction/)).toBeInTheDocument()
+    expect(screen.queryByText(/Module \d|Phase \d/i)).not.toBeInTheDocument()
+  })
 })

@@ -161,7 +161,8 @@ describe('ObservabilityPage', () => {
     expect(screen.getAllByText('gateway.chat').length).toBeGreaterThanOrEqual(2)
 
     fireEvent.click(screen.getByRole('button', { name: /inspect spans/i }))
-    expect(await screen.findByText('provider.attempt.openai')).toBeInTheDocument()
+    expect(await screen.findByText(/SPAN WATERFALL TIMELINE/i)).toBeInTheDocument()
+    expect(screen.getAllByText('provider.attempt.openai').length).toBeGreaterThanOrEqual(1)
 
     fireEvent.click(screen.getByRole('button', { name: /view otlp json/i }))
     expect(await screen.findByText(/"resourceSpans"/i)).toBeInTheDocument()
@@ -175,5 +176,57 @@ describe('ObservabilityPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /purge expired telemetry/i }))
     expect(await screen.findByRole('status')).toHaveTextContent('Purged 2 expired trace(s)')
+  })
+
+  it('validates citations, previews PII redaction, and switches offline waterfall scenarios', () => {
+    vi.spyOn(client, 'getObservabilitySummary').mockResolvedValue({
+      org_id: 'org-1',
+      window_hours: 24,
+      total_traces: 0,
+      error_count: 0,
+      cancelled_count: 0,
+      error_rate_pct: 0,
+      fallback_count: 0,
+      fallback_rate_pct: 0,
+      retry_count: 0,
+      p50_latency_ms: 0,
+      p95_latency_ms: 0,
+      avg_latency_ms: 0,
+      stage_avg_ms: {},
+      input_tokens: 0,
+      output_tokens: 0,
+      total_tokens: 0,
+      total_cost_usd: 0,
+      avg_citation_coverage_pct: 100,
+      invalid_citation_count: 0,
+      latest_eval_metrics: {},
+      thresholds: {
+        org_id: 'org-1',
+        max_p95_latency_ms: 5000,
+        max_error_rate_pct: 10,
+        max_fallback_rate_pct: 25,
+        min_citation_coverage_pct: 50,
+        max_daily_cost_usd: 50,
+        retention_days: 30,
+        updated_at: 100,
+      },
+      alerts: [],
+    })
+    vi.spyOn(client, 'listObservabilityTraces').mockResolvedValue([])
+
+    render(<ObservabilityPage authEnabled={false} principal={null} />)
+
+    // Citation Validator starts at 100.0%
+    expect(screen.getByTestId('citation-cov-score')).toHaveTextContent('100.0%')
+    fireEvent.click(screen.getByRole('button', { name: 'Hallucinated ID Injected' }))
+    expect(screen.getByTestId('citation-cov-score')).toHaveTextContent('50.0%')
+    expect(screen.getByText(/! unknown \/ hallucinated: fabricated-999/)).toBeInTheDocument()
+
+    // Switch to PII Redaction & Waterfall tab
+    fireEvent.click(screen.getByRole('tab', { name: 'PII Redaction & Waterfall' }))
+    expect(screen.getByText(/Dropped keys \(5\)/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Rate-Limit Fallback \+ Citation Alert/ }))
+    expect(screen.getAllByText('provider.attempt.gemini').length).toBeGreaterThanOrEqual(1)
+    expect(screen.queryByText(/Module \d|Phase \d/i)).not.toBeInTheDocument()
   })
 })
