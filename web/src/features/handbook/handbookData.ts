@@ -674,8 +674,9 @@ export const PROJECT_FOLDER_MAP: ProjectFolderNode[] = [
     path: 'tests/, docs/ & configs/',
     category: 'Tests & Docs',
     purpose:
-      'Offline unit/security tests, Postgres integration tests, single-source Obsidian theme tokens, Living Learning Notebook, and capability guides.',
+      'Cross-platform Setup Guide, offline unit/security tests, Postgres integration tests, single-source Obsidian theme tokens, Living Learning Notebook, and capability guides.',
     keyFiles: [
+      'docs/SETUP_GUIDE.md',
       'AGENTS.md',
       'CONTRIBUTING.md',
       'docs/LEARNING_NOTEBOOK.md',

@@ -130,6 +130,8 @@ ensure_images() {
 resolve_python() {
   if [[ -x "${REPO_ROOT}/.venv/bin/python" ]]; then
     printf '%s\n' "${REPO_ROOT}/.venv/bin/python"
+  elif [[ -x "${REPO_ROOT}/.venv/Scripts/python.exe" ]]; then
+    printf '%s\n' "${REPO_ROOT}/.venv/Scripts/python.exe"
   elif command -v python3 >/dev/null 2>&1; then
     command -v python3
   elif command -v python >/dev/null 2>&1; then
@@ -137,6 +139,17 @@ resolve_python() {
   else
     printf '\n'
   fi
+}
+
+run_terraform_infra_up() {
+  if command -v make >/dev/null 2>&1; then
+    make infra-up
+    return $?
+  fi
+  MSYS_NO_PATHCONV=1 docker run --rm --add-host=host.docker.internal:host-gateway \
+    -v "${REPO_ROOT}/infra/terraform:/tf" -w /tf hashicorp/terraform:1.9 init -no-color && \
+  MSYS_NO_PATHCONV=1 docker run --rm --add-host=host.docker.internal:host-gateway \
+    -v "${REPO_ROOT}/infra/terraform:/tf" -w /tf hashicorp/terraform:1.9 apply -auto-approve -var-file=envs/floci.tfvars -no-color
 }
 
 wait_for_url() {
@@ -195,10 +208,10 @@ raise SystemExit(0 if 'finsight/app' in names else 1)
   fi
 
   log "Provisioning S3, Secrets Manager, RDS Postgres, and ElastiCache Redis via Terraform..."
-  if ! make infra-up; then
+  if ! run_terraform_infra_up; then
     warn "Terraform infra-up failed; trying clean init/apply once more..."
     rm -f "${REPO_ROOT}/infra/terraform/terraform.tfstate" "${REPO_ROOT}/infra/terraform/terraform.tfstate.backup"
-    if ! make infra-up; then
+    if ! run_terraform_infra_up; then
       warn "Floci Terraform provisioning failed; falling back to local observability stack."
       return 1
     fi

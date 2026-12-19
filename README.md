@@ -5,8 +5,8 @@
 <p align="center">
   <img src="web/public/favicon.svg" alt="FinSight Icon" width="22" valign="middle" />&nbsp;&nbsp;
   <a href="#complete-feature--learning-catalog"><img src="https://img.shields.io/badge/Platform-Full--Stack%20Ready-c3ed79?style=flat-square&labelColor=161917" alt="Full-Stack Ready" /></a>
-  <a href="#verified-quality--performance-scorecard"><img src="https://img.shields.io/badge/Backend%20Coverage-85.81%25-34d399?style=flat-square&labelColor=161917" alt="Backend Coverage 85.81%" /></a>
-  <a href="#verified-quality--performance-scorecard"><img src="https://img.shields.io/badge/Frontend%20Coverage-85.36%25-34d399?style=flat-square&labelColor=161917" alt="Frontend Coverage 85.36%" /></a>
+  <a href="#verified-quality--performance-scorecard"><img src="https://img.shields.io/badge/Backend%20Coverage-86.46%25-34d399?style=flat-square&labelColor=161917" alt="Backend Coverage 86.46%" /></a>
+  <a href="#verified-quality--performance-scorecard"><img src="https://img.shields.io/badge/Frontend%20Coverage-83.85%25-34d399?style=flat-square&labelColor=161917" alt="Frontend Coverage 83.85%" /></a>
   <a href="#verified-quality--performance-scorecard"><img src="https://img.shields.io/badge/pip--audit%20%26%20Trivy-0%20CVEs-34d399?style=flat-square&labelColor=161917" alt="0 CVEs" /></a>
   <a href="http://localhost:8001/docs"><img src="https://img.shields.io/badge/OpenAPI-3.1%20Obsidian-c3ed79?style=flat-square&labelColor=161917" alt="OpenAPI 3.1" /></a>
   <a href="docs/THEME_WORKBOOK.md"><img src="https://img.shields.io/badge/Design%20System-FinSight%20Obsidian-fbbf24?style=flat-square&labelColor=161917" alt="FinSight Obsidian Design System" /></a>
@@ -18,6 +18,7 @@
 </p>
 
 <p align="center">
+  <a href="docs/SETUP_GUIDE.md">Setup Guide (macOS &amp; Windows)</a> &middot;
   <a href="#system-architecture">Architecture</a> &middot;
   <a href="#complete-feature--learning-catalog">Complete Feature Catalog</a> &middot;
   <a href="docs/LEARNING_PATH.md">Learning Path &amp; Spec Kit</a> &middot;
@@ -184,9 +185,17 @@ A single canonical token file ([theme.json](configs/theme.json)) drives **both**
 
 ## Quickstart & Live Entry Points
 
+> **New to FinSight? Read the full [Step-by-Step Setup Guide (macOS & Windows)](docs/SETUP_GUIDE.md)** for exact minimum-vs-full installs, copy-paste `.env` profiles, Windows PowerShell/WSL2/Git Bash notes, and fresh-clone corpus population.
+>
+> - **Minimum tools (Handbook + all 6 offline Learning Labs, zero API keys):** **Git** + **Docker Desktop** (enable WSL 2 on Windows) -> `docker compose up -d`.
+> - **Full Cloud + RBAC + Observability stack:** Add **Node.js 20+** and run `npm run up` in macOS Terminal, **WSL2 Ubuntu**, or **Git Bash** (no manual Postgres, Redis, Qdrant, Jaeger, or Terraform needed).
+> - **Optional Local AI (Ollama):** Pull `bge-m3` + `gemma4:12b-mlx` on **Apple Silicon Macs**, or pull `qwen2.5:7b` / `gemma3:4b` and set `GENERATION_MODEL=qwen2.5:7b` in `.env` on **Windows & Intel Macs**.
+> - **`.env` Profiles:** Copy `.env.example` to `.env`. Leave everything blank for Zero-Key mode (`AUTH_ENABLED=false`), OR set only `AUTH_ENABLED=true` + `AUTH_JWT_SECRET` (leave cloud DB/Redis/AWS variables blank so `npm run up` auto-wires Floci RDS & seeds starter accounts).
+> - **Searchable Docs on Fresh Clones:** Vector/BM25 data folders are gitignored to keep cloning fast—all 6 simulators work immediately, and you can either upload a `.txt`/`.md`/`.pdf` in `/admin` (1 minute) or ingest SEC filings via `scripts/download_filings.py`, `scripts/ingest_filings.py`, and `scripts/build_bm25.py`.
+
 ### Option A — Full Cloud/Observability Stack via One Command (Recommended)
 
-Requires Docker Desktop (with Ollama running on the host if using local LLM/embedding inference).
+Requires Docker Desktop (with Ollama running on the host if using local LLM/embedding inference). On Windows, run `npm run up` inside **Git Bash** or **WSL2 Ubuntu** (or run `docker compose up -d` in PowerShell after `Copy-Item .env.example .env` for local 3-container mode).
 
 ```bash
 # 1. Configure your .env (copy from .env.example; set AUTH_ENABLED=true & AUTH_JWT_SECRET to enable enterprise login)
@@ -266,9 +275,9 @@ npm run theme:sync
 
 | Verification Suite | Scope | Latest Verified Result |
 |---|---|---|
-| **Backend Unit & Security (`pytest`)** | All unit + RBAC/tenant/rate-limit security suites | **219 passed, 13 skipped** &middot; **85.81%** branch-aware coverage (gate: `75.0%`) |
+| **Backend Unit & Security (`pytest`)** | All unit + RBAC/tenant/rate-limit security suites | **229 passed, 13 skipped** &middot; **86.46%** branch-aware coverage (gate: `75.0%`) |
 | **Live PostgreSQL Integration** | `agent_runs`, `enterprise`, `observability`, `migrations` | **5 passed** against single `finsight` DB (`11` tables, clean teardown) |
-| **Frontend (`web/`)** | Prettier, Vitest coverage, `tsc -b`, Oxlint, Vite build | **10 files / 28 tests passed** &middot; **85.36% lines**, **83.07% stmts**, `0` lint/TS errors |
+| **Frontend (`web/`)** | Prettier, Vitest coverage, `tsc -b`, Oxlint, Vite build | **16 files / 60 tests passed** &middot; **83.85% lines**, **82.01% stmts**, `0` lint/TS errors |
 | **Security & Supply Chain** | `ruff check`, `pip-audit --no-deps`, Trivy FS & Docker images | **0** Ruff errors &middot; **0** Python CVEs &middot; **0** fixable `HIGH`/`CRITICAL` container CVEs |
 | **k6 Load Benchmarks** | `k6 v0.57.0` on Apple M2 (`16 GiB`) | `health`: **547.56 req/s** (`p95=25.15 ms`, `0%` err) &middot; `retrieval`: **15.96 req/s** (`p95=167.63 ms`, `0%` err) &middot; `agent_run`: **4/4** passed |
 | **4-Mode Retrieval Benchmark** | `13` reviewed queries, `219` passage qrels (`0` errors) | `dense` Recall@10 **0.7267** &middot; `reranked` MRR **0.7857** &middot; `hybrid` MRR **0.6768** |
@@ -285,9 +294,9 @@ cd web && npm ci && npm run format:check && npm run test:coverage && npm run typ
 
 | Category | Document | Focus |
 |---|---|---|
-| **Overview & Learning** | [Learning Path &amp; Spec Kit](docs/LEARNING_PATH.md) &middot; [Learning Notebook](docs/LEARNING_NOTEBOOK.md) &middot; [Current State](docs/CURRENT_STATE.md) &middot; [Architecture Roadmap](docs/EXECUTION_PLAN.md) &middot; [Architecture](docs/ARCHITECTURE.md) | From-scratch study order, beginner lessons, vibe-coding workflow, and architecture |
+| **Overview & Learning** | [Setup Guide (macOS &amp; Windows)](docs/SETUP_GUIDE.md) &middot; [Learning Path &amp; Spec Kit](docs/LEARNING_PATH.md) &middot; [Learning Notebook](docs/LEARNING_NOTEBOOK.md) &middot; [Current State](docs/CURRENT_STATE.md) &middot; [Architecture Roadmap](docs/EXECUTION_PLAN.md) &middot; [Architecture](docs/ARCHITECTURE.md) | Step-by-step macOS/Windows installation, `.env` profiles, study order, beginner lessons, and architecture |
 | **Capability Deep Dives** | [Advanced Retrieval](docs/guides/ADVANCED_RETRIEVAL.md) &middot; [AI Gateway](docs/guides/MULTI_PROVIDER_GATEWAY.md) &middot; [Controlled Agents](docs/guides/CONTROLLED_AGENT_RUNTIME.md) &middot; [Enterprise Security](docs/guides/ENTERPRISE_BACKEND.md) &middot; [AI Observability](docs/guides/AI_OBSERVABILITY.md) &middot; [Prod Infrastructure](docs/guides/PRODUCTION_INFRASTRUCTURE.md) | Implementation walkthroughs, tradeoffs, and verification per pillar |
-| **Spec Kit Specifications** | [004 Agents](specs/004-controlled-agent-runtime/spec.md) &middot; [005 Enterprise](specs/005-enterprise-backend/spec.md) &middot; [006 Observability](specs/006-ai-observability/spec.md) &middot; [007 Prod Infra](specs/007-production-infrastructure/spec.md) &middot; [008 Retrieval Lab](specs/008-educational-retrieval-lab/spec.md) &middot; [009 Platform Handbook](specs/009-public-platform-handbook/spec.md) | Formal feature specs, contracts, data models, and quickstarts |
+| **Spec Kit Specifications** | [004 Agents](specs/004-controlled-agent-runtime/spec.md) &middot; [005 Enterprise](specs/005-enterprise-backend/spec.md) &middot; [006 Observability](specs/006-ai-observability/spec.md) &middot; [007 Prod Infra](specs/007-production-infrastructure/spec.md) &middot; [008 Retrieval Lab](specs/008-educational-retrieval-lab/spec.md) &middot; [009 Platform Handbook](specs/009-public-platform-handbook/spec.md) &middot; [010 Evaluation Lab](specs/010-evaluation-learning-lab/spec.md) &middot; [011 Gateway &amp; Agent Labs](specs/011-gateway-and-agent-labs/spec.md) &middot; [012 Observability &amp; Security Labs](specs/012-observability-and-enterprise-labs/spec.md) | Formal feature specs, contracts, data models, and quickstarts |
 | **Governance, Ops & ADRs** | [Agent Rules](AGENTS.md) &middot; [Contributing](CONTRIBUTING.md) &middot; [Theme Workbook](docs/THEME_WORKBOOK.md) &middot; [Load Test Report](docs/benchmarks/LOAD_TEST_REPORT.md) &middot; [CI &amp; PR Rules](docs/CI_AND_PULL_REQUESTS.md) &middot; [ADRs](docs/adr/README.md) | Coding rules, design system, k6 benchmarks, branch policies, and ADRs |
 | **Production Runbooks** | [Deploy](docs/runbooks/deploy.md) &middot; [Rollback](docs/runbooks/rollback.md) &middot; [Backup & Restore](docs/runbooks/backup-restore.md) &middot; [Secret Rotation](docs/runbooks/secret-rotation.md) | Operational procedures for Compose, migrations, and S3 recovery |
 
