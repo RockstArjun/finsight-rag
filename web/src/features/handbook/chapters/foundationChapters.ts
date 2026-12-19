@@ -42,31 +42,85 @@ export const FOUNDATION_CHAPTERS: HandbookChapter[] = [
     ],
     steps: [
       {
-        title: 'Clone & Configure Environment',
+        title: 'Install Minimum Tools (macOS or Windows)',
         detail:
-          'Copy .env.example to .env. Leave AUTH_ENABLED=false to explore freely in single-user mode, or set AUTH_ENABLED=true with a 32+ character AUTH_JWT_SECRET to test enterprise login & tenant isolation.',
+          'Absolute minimum: Git + Docker Desktop (enable WSL 2 on Windows). Add Node.js 20+ (plus Git Bash or WSL2 Ubuntu on Windows) to run the full cloud stack (`npm run up`). No manual Postgres, Redis, Qdrant, Jaeger, or Terraform installs needed.',
+        artifact: 'docs/SETUP_GUIDE.md',
+      },
+      {
+        title: 'Configure `.env` Without Guesswork',
+        detail:
+          'Copy `.env.example` to `.env`. Leave AUTH_ENABLED=false for Zero-Key Fast Start, or set AUTH_ENABLED=true with a 64-char hex AUTH_JWT_SECRET—leaving database, Redis, and AWS variables blank for automatic provisioning. Windows/Intel Macs swap gemma4:12b-mlx for qwen2.5:7b.',
         artifact: '.env.example',
       },
       {
         title: 'Launch Full Stack With One Command',
         detail:
-          'Run `npm run up` from the repo root. It starts Floci (local AWS emulator), runs Terraform for S3/Secrets/RDS/Redis, applies SQL migrations, seeds the 4 starter logins, and launches API, RQ Worker, Qdrant, Jaeger, and React.',
+          'Run `npm run up` from macOS Terminal, Git Bash, or WSL2 Ubuntu (or `docker compose up -d` in PowerShell for local 3-container mode). It provisions Floci AWS, Terraform, RDS Postgres, Valkey Redis, migrations, 4 starter logins, API, Qdrant, Jaeger, and React.',
         artifact: 'scripts/stack_up.sh',
       },
       {
-        title: 'Explore Without Logging In (You Are Here!)',
+        title: 'Explore Handbook & Interactive Labs (Or Ingest Real SEC Filings)',
         detail:
-          'Opening http://localhost:5174 lands directly on this Platform Handbook. Flip through chapters, inspect Mermaid diagrams, copy starter role credentials, and click Sound: ON/OFF anytime.',
-        artifact: 'http://localhost:5174/',
-      },
-      {
-        title: 'Jump Into Interactive Labs',
-        detail:
-          'Visit /retrieval to compare semantic vs keyword vs reranked search live, or toggle Learn Mode: ON in the workspace topbar to reveal plain-English explainers on every screen.',
+          'You land on this Handbook at http://localhost:5174/. All 6 offline Learning Lab simulators work immediately without SEC files; upload a private memo in /admin or run download_filings.py + ingest_filings.py + build_bm25.py for the full SEC corpus.',
         artifact: 'http://localhost:5174/retrieval',
       },
     ],
     sections: [
+      {
+        heading: 'Minimum vs. Full Install (macOS & Windows)',
+        summary:
+          'Every service inside FinSight runs in Docker so you never have to configure PostgreSQL, Redis, Qdrant, Jaeger, or Terraform by hand—pick only the tier you want to explore.',
+        bullets: [
+          {
+            label: 'Tier 1 — Minimum (Handbook + All 6 Offline Learning Labs)',
+            detail:
+              'Requires only Git + Docker Desktop (enable "Use the WSL 2 based engine" on Windows). Run `docker compose up -d` from PowerShell or Terminal with zero API keys and zero Node/Python setup.',
+            files: ['docker-compose.yml', 'docs/SETUP_GUIDE.md'],
+          },
+          {
+            label: 'Tier 2 — Full Cloud, Auth & Observability Stack (`npm run up`)',
+            detail:
+              'Adds Node.js 20+ and Bash (built-in on macOS; WSL2 Ubuntu or Git Bash on Windows) with 8 GB+ RAM in Docker Desktop. Automatically starts Floci AWS, Terraform, RDS Postgres (:7001), Valkey Redis (:6380), RQ Worker, and Jaeger (:16686).',
+            files: ['scripts/stack_up.sh', 'infra/terraform/main.tf'],
+          },
+          {
+            label: 'Tier 3 — Optional Free Local AI (Ollama) vs. Architecture Split',
+            detail:
+              'Install Ollama (`brew install ollama` on macOS, `winget install Ollama.Ollama` on Windows) and `ollama pull bge-m3`. Pull `gemma4:12b-mlx` on Apple Silicon Macs, OR `qwen2.5:7b` / `gemma3:4b` on Windows and Intel Macs (`-mlx` requires Apple Silicon).',
+            files: ['.env.example', 'configs/models.yaml'],
+          },
+        ],
+      },
+      {
+        heading: 'Configuring `.env` Without Guesswork (3 Copy-Paste Profiles)',
+        summary:
+          'Copy `.env.example` to `.env`, choose one profile below, and leave all cloud/database/Redis URLs blank when using `npm run up`—Terraform + Floci injects them at boot.',
+        bullets: [
+          {
+            label: 'Profile A — Zero-Key Fast Start (`AUTH_ENABLED=false`)',
+            detail:
+              'Keep every variable at its default in `.env`. Opens the Handbook, Swagger/ReDoc, and all 6 interactive Learning Lab simulators immediately with zero credentials.',
+            files: ['.env.example'],
+          },
+          {
+            label: 'Profile B — Full Enterprise Auth & RBAC (`AUTH_ENABLED=true`)',
+            detail:
+              "Set ONLY `AUTH_ENABLED=true` and `AUTH_JWT_SECRET` (macOS/Git Bash: `openssl rand -hex 32`; Windows PowerShell: `-join ((1..32) | ForEach-Object { '{0:x2}' -f (Get-Random -Max 256) })`). Startup auto-seeds all 4 practice logins in Postgres.",
+            files: ['src/finsight/enterprise/bootstrap.py', 'docs/SETUP_GUIDE.md'],
+          },
+          {
+            label: 'Profile C — Live LLM Provider & Fresh-Clone Corpus Options',
+            detail:
+              'Pick Ollama (`GENERATION_MODEL`), OpenAI (`OPENAI_API_KEY`), Anthropic (`ANTHROPIC_API_KEY`), or Gemini (`GOOGLE_API_KEY`). Because `./data/qdrant_storage` is gitignored, either upload a `.txt`/`.md`/`.pdf` memo in `/admin` (1 minute) or run Python scripts for full SEC 10-K ingestion.',
+            files: [
+              'scripts/download_filings.py',
+              'scripts/ingest_filings.py',
+              'scripts/build_bm25.py',
+            ],
+          },
+        ],
+      },
       {
         heading: 'Core Pillars Built Inside This Repository',
         summary:
@@ -184,16 +238,20 @@ export const FOUNDATION_CHAPTERS: HandbookChapter[] = [
       ],
     },
     workedExample: {
-      title: 'Quickstart Verification In Your Terminal',
+      title: 'Quickstart Verification (macOS, WSL2/Git Bash & Windows PowerShell)',
       explanation:
-        'After cloning and running `npm run up`, verify both the API health telemetry (including automatic demo account seeding) and frontend routes in two seconds:',
-      snippet: `cp .env.example .env
-# Optional: enable login gate in .env with AUTH_ENABLED=true & AUTH_JWT_SECRET=<32+ chars>
+        'Follow the matching block for your OS, then verify the live API health endpoint (including auto-seeded starter accounts when `AUTH_ENABLED=true` and `npm run up` are active):',
+      snippet: `# ---- macOS Terminal / Windows Git Bash / WSL2 Ubuntu ----
+cp .env.example .env
+# Optional auth gate in .env: AUTH_ENABLED=true and AUTH_JWT_SECRET=$(openssl rand -hex 32)
+# Windows / Intel Mac Ollama note: set GENERATION_MODEL=qwen2.5:7b in .env
 npm run up
-
-# Verify API, Postgres tables, Redis rate limits, and auto-seeded demo logins:
 curl -s http://127.0.0.1:8001/api/v1/health | python3 -m json.tool
-# -> "status": "ok", "corpus_count": 11712, "demo_accounts_seeded": true`,
+
+# ---- Windows PowerShell (Tier 1 Zero-Key Local Mode — no Bash needed) ----
+Copy-Item .env.example .env
+docker compose up -d
+Invoke-RestMethod http://127.0.0.1:8001/api/v1/health`,
     },
     tryIt: {
       title: 'Your First 3-Minute Tour',
