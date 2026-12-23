@@ -30,8 +30,46 @@ export type SearchResponse = {
   results: Evidence[]
   timings_ms: Record<string, number>
   snapshot_id?: string | null
+  cache_hit?: boolean
   trace_id?: string | null
   correlation_id?: string | null
+}
+
+export type RetrievalCacheStats = {
+  enabled: boolean
+  backend: 'off' | 'memory' | 'redis'
+  hits: number
+  misses: number
+  hit_rate: number
+  embedding_hits: number
+  embedding_misses: number
+  search_hits: number
+  search_misses: number
+  estimated_ms_saved: number
+  entries: number
+}
+
+export type FaithfulnessAuditResponse = {
+  faithfulness_score: number
+  numeric_accuracy: number
+  citation_coverage: number
+  supported_claim_count: number
+  unsupported_claim_count: number
+  numeric_mismatch_count: number
+  total_claim_count: number
+  abstention_detected: boolean
+  valid_citation_count: number
+  invalid_citation_count: number
+  unknown_ids: string[]
+  hallucinated_numbers: string[]
+  claims: {
+    sentence: string
+    status: 'supported' | 'numeric_mismatch' | 'invalid_citation' | 'uncited'
+    cited_ids: string[]
+    unknown_ids: string[]
+    numeric_mentions: string[]
+    mismatched_numbers: string[]
+  }[]
 }
 
 export type Health = {
@@ -46,6 +84,7 @@ export type Health = {
   enterprise_store?: string
   demo_accounts_seeded?: boolean
   observability_store?: string
+  retrieval_cache?: RetrievalCacheStats | null
 }
 
 export type Role = 'viewer' | 'analyst' | 'admin'

@@ -5277,3 +5277,79 @@ select:focus-visible {
     align-items: center;
   }
 }
+
+.cache-hit-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font:
+    600 11px 'DM Mono',
+    ui-monospace,
+    monospace;
+  color: #161917;
+  background: #34d399;
+}
+
+.faithfulness-evidence-box,
+.faithfulness-claim-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.faithfulness-evidence-item,
+.faithfulness-claim {
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.faithfulness-evidence-item code {
+  color: #c3ed79;
+  font-size: 11px;
+  margin-right: 8px;
+}
+
+.faithfulness-evidence-item span {
+  font-size: 11px;
+  color: #9ba39d;
+}
+
+.faithfulness-evidence-item p,
+.faithfulness-claim p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #eceee9;
+}
+
+.faithfulness-claim.grade-3 {
+  border-color: rgba(52, 211, 153, 0.4);
+}
+
+.faithfulness-claim.grade-1 {
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+.faithfulness-claim.grade-0 {
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+.faithfulness-claim-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.faithfulness-status-pill {
+  font:
+    500 11px 'DM Mono',
+    ui-monospace,
+    monospace;
+  color: #c3ed79;
+}

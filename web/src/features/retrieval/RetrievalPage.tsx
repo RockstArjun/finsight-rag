@@ -345,6 +345,9 @@ export function RetrievalPage({ health }: { health: Health | null }) {
             </p>
           </div>
           {viewMode === 'single' && data?.snapshot_id && <code>{data.snapshot_id}</code>}
+          {viewMode === 'single' && data?.cache_hit && (
+            <span className="cache-hit-badge">Cache HIT</span>
+          )}
           {viewMode === 'single' && data && (
             <span className="timing">{data.timings_ms.retrieval} ms</span>
           )}

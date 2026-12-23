@@ -35,6 +35,8 @@ from finsight.api.schemas import (
     EvaluationReport,
     EvaluationRunRequest,
     EvaluationStatus,
+    FaithfulnessRequest,
+    FaithfulnessResponse,
     GatewayCatalog,
     HealthResponse,
     JudgmentRequest,
@@ -51,6 +53,7 @@ from finsight.api.schemas import (
     PurgeTelemetryResponse,
     QuotaStatusResponse,
     ResearchChatRequest,
+    RetrievalCacheStatsResponse,
     RevokeApiKeyResponse,
     RotateApiKeyResponse,
     SearchRequest,
@@ -772,6 +775,24 @@ def retrieval_search(
 
 
 @_protected.get(
+    "/retrieval/cache/stats",
+    response_model=RetrievalCacheStatsResponse,
+    tags=["Retrieval"],
+    operation_id="retrievalGetCacheStats",
+    summary="Inspect tenant-scoped retrieval & embedding cache telemetry",
+    description=(
+        "Returns hit/miss counters, cache backend (`redis`, `memory`, or `off`), and estimated latency saved across query embeddings and search snapshots.\n\n"
+        "**Required permission:** `retrieval:read`"
+    ),
+)
+def retrieval_cache_stats(
+    principal: Principal = _PERM_RETRIEVAL_READ,
+) -> RetrievalCacheStatsResponse:
+    resolve_route_principal(principal)
+    return RetrievalCacheStatsResponse.model_validate(services.retrieval_cache_stats())
+
+
+@_protected.get(
     "/evaluation/status",
     response_model=EvaluationStatus,
     tags=["Evaluation & Review"],
@@ -805,6 +826,29 @@ def evaluation_report(
 ):
     resolve_route_principal(principal)
     return EvaluationReport.model_validate(services.evaluation_report())
+
+
+@_protected.post(
+    "/evaluation/faithfulness",
+    response_model=FaithfulnessResponse,
+    tags=["Evaluation & Review"],
+    operation_id="evaluationVerifyFaithfulness",
+    summary="Audit claim citations and financial numbers against retrieved evidence",
+    description=(
+        "Deterministically verifies every inline `[ID chunk_id]` marker and normalizes financial scales (`$391.0B` vs `391,035 million`) sentence-by-sentence to detect unsupported claims and silent numeric hallucinations.\n\n"
+        "**Required permission:** `evaluation:read`"
+    ),
+)
+def evaluation_faithfulness(
+    request: FaithfulnessRequest,
+    principal: Principal = _PERM_EVAL_READ,
+) -> FaithfulnessResponse:
+    resolve_route_principal(principal)
+    result = services.evaluate_faithfulness_service(
+        request.answer,
+        [item.model_dump() for item in request.evidence],
+    )
+    return FaithfulnessResponse.model_validate(result)
 
 
 @_protected.get(

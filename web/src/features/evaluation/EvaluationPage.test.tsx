@@ -243,4 +243,20 @@ describe('evaluation review page', () => {
     expect(await screen.findByText('Reported sales were 42.')).toBeInTheDocument()
     expect(api.getEvaluationCandidates).toHaveBeenLastCalledWith('q1', 'sparse')
   })
+
+  it('audits grounded claims, silent numeric hallucinations, and collapse in FaithfulnessSandbox', async () => {
+    render(<EvaluationPage />)
+    expect(await screen.findByText('Reported sales were 42.')).toBeInTheDocument()
+
+    expect(screen.getByTestId('faithfulness-score')).toHaveTextContent('100%')
+    expect(screen.getByTestId('faithfulness-numeric-accuracy')).toHaveTextContent('100%')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Silent Numeric Hallucination' }))
+    expect(screen.getByTestId('faithfulness-score')).toHaveTextContent('50%')
+    expect(screen.getByText('Numeric mismatch')).toBeInTheDocument()
+    expect(screen.getByText(/Flagged: \$34\.1B/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide fact-checker' }))
+    expect(screen.queryByTestId('faithfulness-score')).not.toBeInTheDocument()
+  })
 })

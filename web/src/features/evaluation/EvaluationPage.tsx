@@ -21,6 +21,7 @@ import { LearnBanner } from '../../shared/components/LearnBanner'
 import { useSound } from '../../shared/sound/useSound'
 import { EvidenceList } from '../retrieval/components/EvidenceList'
 import { BenchmarkVisualizer } from './components/BenchmarkVisualizer'
+import { FaithfulnessSandbox } from './components/FaithfulnessSandbox'
 import { GradingRubricCard } from './components/GradingRubricCard'
 import { MetricPlayground } from './components/MetricPlayground'
 
@@ -510,6 +511,7 @@ export function EvaluationPage() {
           <div className="eval-note">{coverage?.message ?? 'No benchmark has been run.'}</div>
         )}
       </motion.section>
+      <FaithfulnessSandbox />
       <footer>
         <span>FINSIGHT EVALUATION</span>
         <span>Only completed human judgments enter relevance metrics</span>

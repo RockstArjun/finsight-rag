@@ -23,7 +23,7 @@ from qdrant_client.models import (
     VectorParams,
 )
 
-from finsight.retrieval.filters import strip_reserved_filters, visibility_matches
+from finsight.retrieval.filters import section_matches, strip_reserved_filters, visibility_matches
 
 EMBEDDING_BATCH_SIZE = 32
 EMBEDDING_BATCH_TOKEN_BUDGET = 8_000
@@ -122,16 +122,42 @@ class VectorStore:
             query_filter=qdrant_filter,
         ).points
 
-        return [
+        hits = [
             {
                 "chunk_id": str(point.id),
-                "text": point.payload.get("text", ""),
+                "text": (point.payload or {}).get("text", ""),
                 "score": point.score,
-                "metadata": {k: v for k, v in point.payload.items() if k != "text"},
+                "metadata": {key: val for key, val in (point.payload or {}).items() if key != "text"},
             }
             for point in results
             if visibility_matches(point.payload or {}, tenant_id)
         ]
+
+        # Canonical SEC section fallback when curly quotes or truncated Item titles miss Qdrant MatchValue.
+        if not hits and filters and "section" in filters:
+            relaxed = {key: val for key, val in filters.items() if key != "section"}
+            fallback_filter = self._build_tenant_filter(relaxed, tenant_id=tenant_id)
+            broad_points = self.client.query_points(
+                collection_name=self.collection,
+                query=query_vector,
+                limit=max(k * 6, 48),
+                query_filter=fallback_filter,
+            ).points
+            hits = [
+                {
+                    "chunk_id": str(point.id),
+                    "text": (point.payload or {}).get("text", ""),
+                    "score": point.score,
+                    "metadata": {
+                        key: val for key, val in (point.payload or {}).items() if key != "text"
+                    },
+                }
+                for point in broad_points
+                if visibility_matches(point.payload or {}, tenant_id)
+                and section_matches((point.payload or {}).get("section"), filters["section"])
+            ][:k]
+
+        return hits
 
     def upsert_private_chunks(self, chunks: list[dict]) -> int:
         return self.upsert(chunks)
