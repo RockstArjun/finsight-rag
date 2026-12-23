@@ -39,7 +39,10 @@ jobs:
           python-version: "3.11"
       - run: python -m pip install --upgrade pip pip-audit
       - run: pip-audit --no-deps --disable-pip -r requirements-api.lock
-      - run: pip-audit --no-deps --disable-pip -r requirements.lock
+      # Temporary exception until Pillow 13.1.0 is released on PyPI (scheduled Jan 2027):
+      # CVE-2026-137940 affects Pillow 13.0.0 (transitive via pdfplumber in dev lockfile only;
+      # absent from requirements-api.lock / Docker API image) in PIL.ImageMath, which FinSight never calls.
+      - run: pip-audit --no-deps --disable-pip --ignore-vuln CVE-2026-137940 -r requirements.lock
       - name: Trivy filesystem scan
         uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
         with:
