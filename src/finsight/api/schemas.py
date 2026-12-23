@@ -145,6 +145,7 @@ class SearchResponse(BaseModel):
     results: list[Evidence]
     timings_ms: dict[str, float]
     snapshot_id: str | None = None
+    cache_hit: bool = False
     trace_id: str | None = None
     correlation_id: str | None = None
 
@@ -239,6 +240,7 @@ class HealthResponse(BaseModel):
     observability_store: str = "memory"
     job_backend: str = "inline"
     rate_limit_backend: str = "off"
+    retrieval_cache: dict[str, Any] | None = None
 
 
 class EvaluationStatus(BaseModel):
@@ -341,6 +343,79 @@ class EvaluationJobStatus(BaseModel):
     modes: list[str] = Field(default_factory=list)
     progress: dict[str, int] = Field(default_factory=lambda: {"completed": 0, "total": 0})
     error: str | None = None
+
+
+class RetrievalCacheStatsResponse(BaseModel):
+    """Live telemetry counters for the tenant-scoped embedding and search cache."""
+
+    enabled: bool
+    backend: Literal["off", "memory", "redis"]
+    hits: int = Field(ge=0)
+    misses: int = Field(ge=0)
+    hit_rate: float = Field(ge=0.0, le=1.0)
+    embedding_hits: int = Field(ge=0)
+    embedding_misses: int = Field(ge=0)
+    search_hits: int = Field(ge=0)
+    search_misses: int = Field(ge=0)
+    estimated_ms_saved: float = Field(ge=0.0)
+    entries: int = Field(ge=0)
+
+
+class FaithfulnessEvidenceItem(BaseModel):
+    chunk_id: str = Field(min_length=1, max_length=200)
+    text: str = Field(min_length=1, max_length=20000)
+
+
+class FaithfulnessRequest(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "answer": "Apple reported FY2024 net sales of $391.0B and gross margin of 46.2% [ID c1].",
+                "evidence": [
+                    {
+                        "chunk_id": "c1",
+                        "text": "Consolidated Statements (in millions): Total net sales $ 391,035; Gross margin 46.2%.",
+                    }
+                ],
+            }
+        }
+    )
+
+    answer: str = Field(
+        min_length=1,
+        max_length=12000,
+        description="Generated answer prose containing inline `[ID chunk_id]` citations.",
+    )
+    evidence: list[FaithfulnessEvidenceItem] = Field(
+        default_factory=list,
+        max_length=50,
+        description="Retrieved filing evidence chunks against which claims and numbers are audited.",
+    )
+
+
+class ClaimAuditItem(BaseModel):
+    sentence: str
+    status: Literal["supported", "numeric_mismatch", "invalid_citation", "uncited"]
+    cited_ids: list[str]
+    unknown_ids: list[str]
+    numeric_mentions: list[str]
+    mismatched_numbers: list[str]
+
+
+class FaithfulnessResponse(BaseModel):
+    faithfulness_score: float = Field(ge=0.0, le=1.0)
+    numeric_accuracy: float = Field(ge=0.0, le=1.0)
+    citation_coverage: float = Field(ge=0.0, le=1.0)
+    supported_claim_count: int = Field(ge=0)
+    unsupported_claim_count: int = Field(ge=0)
+    numeric_mismatch_count: int = Field(ge=0)
+    total_claim_count: int = Field(ge=0)
+    abstention_detected: bool
+    valid_citation_count: int = Field(ge=0)
+    invalid_citation_count: int = Field(ge=0)
+    unknown_ids: list[str]
+    hallucinated_numbers: list[str]
+    claims: list[ClaimAuditItem]
 
 
 class GatewayProvider(BaseModel):

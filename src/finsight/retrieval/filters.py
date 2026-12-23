@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from datetime import date
 
@@ -123,11 +124,65 @@ def visibility_matches(metadata: Mapping, tenant_id: str | None) -> bool:
     return str(meta_tenant) == str(tenant_id)
 
 
+_ITEM_CODE_RE = re.compile(r"\bitem\s+(\d+[a-z]?)\b", re.IGNORECASE)
+
+
+def normalize_section_key(raw: str | None) -> str:
+    """Normalize punctuation, quotes, dashes, case, and trailing whitespace in SEC section titles."""
+    if not raw:
+        return ""
+    text = (
+        str(raw)
+        .replace("\u2018", "'")
+        .replace("\u2019", "'")
+        .replace("\u2032", "'")
+        .replace("`", "'")
+        .replace("\u201c", '"')
+        .replace("\u201d", '"')
+        .replace("\u2013", "-")
+        .replace("\u2014", "-")
+    )
+    text = " ".join(text.strip().lower().split())
+    return text.rstrip(" .,:;-")
+
+
+def extract_sec_item_code(raw: str | None) -> str | None:
+    """Extract canonical SEC filing Item identifier (e.g. 'item 7', 'item 1a') when present."""
+    normalized = normalize_section_key(raw)
+    if not normalized:
+        return None
+    match = _ITEM_CODE_RE.search(normalized)
+    if not match:
+        return None
+    return f"item {match.group(1).lower()}"
+
+
+def section_matches(actual: str | None, expected: str | list[str] | tuple[str, ...] | set[str]) -> bool:
+    """Match SEC section strings across apostrophe variants, truncated headings, and Item codes."""
+    if isinstance(expected, (list, tuple, set)):
+        return any(section_matches(actual, item) for item in expected)
+    act_norm = normalize_section_key(actual)
+    exp_norm = normalize_section_key(str(expected) if expected is not None else "")
+    if not exp_norm:
+        return True
+    if not act_norm:
+        return False
+    if act_norm == exp_norm or act_norm.startswith(exp_norm) or exp_norm.startswith(act_norm):
+        return True
+    act_item = extract_sec_item_code(act_norm)
+    exp_item = extract_sec_item_code(exp_norm)
+    return bool(act_item and exp_item and act_item == exp_item)
+
+
 def metadata_matches(metadata: Mapping, filters: Mapping) -> bool:
     """Apply normalized scalar/list/range filters to a sparse result payload."""
     clean_filters = strip_reserved_filters(filters)
     for field, expected in clean_filters.items():
         actual = metadata.get(field)
+        if field == "section":
+            if not section_matches(None if actual is None else str(actual), expected):
+                return False
+            continue
         if isinstance(expected, list):
             if actual not in expected:
                 return False

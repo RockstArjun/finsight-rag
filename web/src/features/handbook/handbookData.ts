@@ -576,16 +576,18 @@ export const PROJECT_FOLDER_MAP: ProjectFolderNode[] = [
     path: 'web/src/features/evaluation/',
     category: 'Frontend',
     purpose:
-      'Interactive Evaluation Learning Lab featuring an offline Metric Playground (Recall@5, MRR, nDCG@5), guided 0–3 grading rubric with live score preview, and 4-mode Benchmark Visualizer with per-query inspector.',
+      'Interactive Evaluation Learning Lab featuring an offline Metric Playground (Recall@5, MRR, nDCG@5), guided 0–3 grading rubric, 4-mode Benchmark Visualizer, and Claim/Numeric Faithfulness Sandbox.',
     keyFiles: [
       'EvaluationPage.tsx',
       'metricsMath.ts',
+      'faithfulnessSim.ts',
       'components/MetricPlayground.tsx',
       'components/GradingRubricCard.tsx',
       'components/BenchmarkVisualizer.tsx',
+      'components/FaithfulnessSandbox.tsx',
     ],
     patternTaught:
-      'Offline 1:1 TypeScript metric parity, GPU-composited comparison bars, and live draft qrel score preview.',
+      'Offline 1:1 TypeScript metric & numeric faithfulness parity, GPU-composited comparison bars, and live draft qrel preview.',
   },
   {
     path: 'web/src/features/ai-gateway/',
@@ -651,6 +653,7 @@ export const PROJECT_FOLDER_MAP: ProjectFolderNode[] = [
       'specs/010-evaluation-learning-lab/spec.md',
       'specs/011-gateway-and-agent-labs/spec.md',
       'specs/012-observability-and-enterprise-labs/spec.md',
+      'specs/014-retrieval-overhaul-and-faithfulness/spec.md',
     ],
     patternTaught:
       'Disciplined spec-driven AI engineering where every capability starts with clear contracts.',

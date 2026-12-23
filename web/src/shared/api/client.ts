@@ -10,6 +10,7 @@ import type {
   EvaluationJob,
   EvaluationQuery,
   EvaluationReport,
+  FaithfulnessAuditResponse,
   Filters,
   GatewayCatalog,
   GatewayEvent,
@@ -22,6 +23,7 @@ import type {
   PurgeRunsResponse,
   PurgeTelemetryResponse,
   QuotaStatus,
+  RetrievalCacheStats,
   RetrievalMode,
   Role,
   RotateApiKeyResponse,
@@ -128,6 +130,18 @@ export const saveEvaluationJudgments = (
 
 export const startEvaluation = (modes: RetrievalMode[], candidate_k = 24) =>
   request<EvaluationJob>('/api/v1/evaluation/run', json('POST', { modes, candidate_k }))
+
+export const getRetrievalCacheStats = () =>
+  request<RetrievalCacheStats>('/api/v1/retrieval/cache/stats')
+
+export const evaluateFaithfulness = (
+  answer: string,
+  evidence: { chunk_id: string; text: string }[],
+) =>
+  request<FaithfulnessAuditResponse>(
+    '/api/v1/evaluation/faithfulness',
+    json('POST', { answer, evidence }),
+  )
 
 export const login = (email: string, password: string) =>
   request<LoginResponse>('/api/v1/auth/login', json('POST', { email, password }))

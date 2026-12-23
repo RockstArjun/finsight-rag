@@ -131,7 +131,7 @@ describe('workbench shell', () => {
     expect(await screen.findByRole('heading', { name: 'Handbook public' })).toBeInTheDocument()
 
     // Clicking "Try Starter Role" hands off credentials directly to /login
-    fireEvent.click(screen.getByRole('button', { name: /Try Starter Role/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /Try Starter Role/i }))
     expect(await screen.findByText(/Prefilled starter role:/i)).toBeInTheDocument()
     expect(window.location.pathname).toBe('/login')
     expect(screen.getByPlaceholderText('admin@acme.com')).toHaveValue('admin@acme.com')

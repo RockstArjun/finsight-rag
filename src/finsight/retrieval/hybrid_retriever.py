@@ -7,6 +7,7 @@ from collections.abc import Callable
 
 from finsight.retrieval.entity_extraction import decompose_query, extract_query_entities
 from finsight.retrieval.filters import build_filters, strip_reserved_filters, visibility_matches
+from finsight.retrieval.query_expansion import expand_financial_query
 
 
 def _accepts_kwarg(fn: Callable, kwarg: str) -> bool:
@@ -20,13 +21,28 @@ def _accepts_kwarg(fn: Callable, kwarg: str) -> bool:
 
 
 class HybridRetriever:
-    def __init__(self, vector_store, bm25_index, top_k: int = 12, rrf_k: int = 60):
+    def __init__(
+        self,
+        vector_store,
+        bm25_index,
+        top_k: int = 12,
+        rrf_k: int = 60,
+        *,
+        dense_weight: float = 1.0,
+        sparse_weight: float = 1.0,
+        expand_sparse_synonyms: bool = False,
+    ):
         if top_k < 1 or rrf_k < 1:
             raise ValueError("top_k and rrf_k must be positive")
+        if dense_weight <= 0 or sparse_weight <= 0:
+            raise ValueError("dense_weight and sparse_weight must be positive")
         self.vector_store = vector_store
         self.bm25_index = bm25_index
         self.top_k = top_k
         self.rrf_k = rrf_k
+        self.dense_weight = float(dense_weight)
+        self.sparse_weight = float(sparse_weight)
+        self.expand_sparse_synonyms = bool(expand_sparse_synonyms)
 
     def retrieve(
         self,
@@ -112,6 +128,7 @@ class HybridRetriever:
             else {}
         )
 
+        sparse_query = expand_financial_query(query) if self.expand_sparse_synonyms else query
         if mode == "dense":
             results = self._annotate(
                 self.vector_store.similarity_search(
@@ -122,7 +139,7 @@ class HybridRetriever:
         elif mode == "sparse":
             results = self._annotate(
                 self.bm25_index.search(
-                    query, k=candidate_k, filters=filters, **sparse_kwargs
+                    sparse_query, k=candidate_k, filters=filters, **sparse_kwargs
                 ),
                 "sparse",
             )
@@ -131,7 +148,7 @@ class HybridRetriever:
                 query, k=candidate_k, filters=filters, **dense_kwargs
             )
             sparse = self.bm25_index.search(
-                query, k=candidate_k, filters=filters, **sparse_kwargs
+                sparse_query, k=candidate_k, filters=filters, **sparse_kwargs
             )
             results = self._reciprocal_rank_fusion([dense, sparse])
             if mode == "reranked":
@@ -171,9 +188,10 @@ class HybridRetriever:
 
         for list_index, ranked_list in enumerate(ranked_lists):
             source = "dense" if list_index == 0 else "sparse"
+            weight = self.dense_weight if list_index == 0 else self.sparse_weight
             for rank, item in enumerate(ranked_list, start=1):
                 chunk_id = str(item["chunk_id"])
-                scores[chunk_id] = scores.get(chunk_id, 0.0) + 1.0 / (self.rrf_k + rank)
+                scores[chunk_id] = scores.get(chunk_id, 0.0) + (weight / (self.rrf_k + rank))
                 existing = chunk_lookup.setdefault(chunk_id, dict(item))
                 existing[f"{source}_score"] = float(item.get("score", 0.0))
                 component_ranks.setdefault(chunk_id, {})[f"{source}_rank"] = rank

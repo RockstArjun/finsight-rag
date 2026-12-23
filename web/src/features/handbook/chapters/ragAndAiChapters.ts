@@ -80,6 +80,16 @@ export const RAG_AND_AI_CHAPTERS: HandbookChapter[] = [
             files: ['src/finsight/indexing/bm25_index.py', 'scripts/validate_corpus.py'],
           },
           {
+            label: 'Weighted RRF, Canonical SEC Sections & Tenant-Scoped Cache',
+            detail:
+              'Hybrid retrieval applies financial synonym expansion (`expand_financial_query`) selectively on BM25, weights Dense embeddings (`1.45`) over Sparse (`0.55`) in RRF (`k=40`), normalizes curly quotes/truncated `Item N` section filters, caches query vectors + search snapshots per `tenant_id` epoch in Redis/memory (`GET /api/v1/retrieval/cache/stats`), and offers a sub-10ms `fast_table_aware` reranker normalizing Markdown financial tables.',
+            files: [
+              'src/finsight/retrieval/query_expansion.py',
+              'src/finsight/retrieval/cache.py',
+              'src/finsight/retrieval/reranker.py',
+            ],
+          },
+          {
             label: 'Actionable HTTP 503 + Instant Switch to BM25',
             detail:
               'If Ollama (`127.0.0.1:11434`) is stopped, Dense/Hybrid searches cannot embed your query vector. FinSight returns clear instructions and offers a 1-click "Switch to BM25 (works without Ollama)" button right in the alert.',
@@ -232,10 +242,14 @@ Chunk Y (Dense rank 8 only):
             ],
           },
           {
-            label: 'Honest Error Analysis Over Vanity Numbers',
+            label: 'Canonical Section Normalization & Faithfulness Fact-Checking',
             detail:
-              'Benchmark `eval_007` exposed an Item 7 exact-section filter mismatch from earlier fallback-parsed HTML filings—visible directly inside the Benchmark Visualizer per-query table and documented transparently in `CURRENT_STATE.md`.',
-            files: ['docs/CURRENT_STATE.md', 'src/finsight/evaluation/metrics.py'],
+              'To close generation hallucination blind spots alongside `eval_007` section-filter mismatches, `evaluate_faithfulness()` (`POST /api/v1/evaluation/faithfulness`) audits every claim sentence against cited chunks—normalizing SEC scales (`$391.0B` vs `391,035 in millions`)—paired with an interactive Faithfulness & Numeric Fact-Check Sandbox in `/evaluation` and CI gate `scripts/eval_gate.py`.',
+            files: [
+              'src/finsight/evaluation/faithfulness.py',
+              'web/src/features/evaluation/components/FaithfulnessSandbox.tsx',
+              'scripts/eval_gate.py',
+            ],
           },
         ],
       },

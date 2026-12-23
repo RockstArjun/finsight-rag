@@ -48,6 +48,8 @@ from finsight.retrieval.filters import strip_reserved_filters, visibility_matche
 
 _stack = None
 _stack_lock = Lock()
+_retrieval_cache = None
+_retrieval_cache_lock = Lock()
 _reranker_model = None
 _reranker_lock = Lock()
 _evaluation_lock = Lock()
@@ -257,8 +259,14 @@ def execute_persisted_agent_run(
                 attributes={"tool": calc.get("tool")},
             )
         if run.evidence or run.answer:
-            with run_recorder.span("citation.validate", "citation"):
+            from finsight.evaluation.faithfulness import evaluate_faithfulness
+
+            with run_recorder.span("citation.validate", "citation") as cite_attrs:
                 c_report = validate_citations(run.answer, run.evidence)
+                f_report = evaluate_faithfulness(run.answer, run.evidence)
+                cite_attrs["faithfulness_score"] = f_report["faithfulness_score"]
+                cite_attrs["numeric_accuracy"] = f_report["numeric_accuracy"]
+                cite_attrs["numeric_mismatch_count"] = f_report["numeric_mismatch_count"]
                 run_recorder.set_citations(c_report)
     except InterruptedError:
         run.error = "Run cancelled."
@@ -414,13 +422,44 @@ def purge_org_agent_runs(principal: Principal, *, older_than_days: int | None = 
     return {"purged_count": purged, "cutoff": cutoff_iso}
 
 
+def get_retrieval_cache():
+    """Return the process-wide tenant-scoped embedding/search cache singleton."""
+    global _retrieval_cache
+    if _retrieval_cache is None:
+        with _retrieval_cache_lock:
+            if _retrieval_cache is None:
+                from finsight.retrieval.cache import RetrievalCache
+
+                _retrieval_cache = RetrievalCache()
+    return _retrieval_cache
+
+
+def retrieval_cache_stats() -> dict:
+    return get_retrieval_cache().stats()
+
+
+def evaluate_faithfulness_service(answer: str, evidence: list[dict[str, Any]]) -> dict[str, Any]:
+    from finsight.evaluation.faithfulness import evaluate_faithfulness
+
+    return evaluate_faithfulness(answer, evidence)
+
+
 def _build_stack():
     from finsight.indexing.bm25_index import BM25Index
     from finsight.ingestion.pipeline import build_vectorstore
+    from finsight.retrieval.cache import CachedEmbedder
     from finsight.retrieval.hybrid_retriever import HybridRetriever
 
     collection = os.getenv("QDRANT_COLLECTION", "finsight_filings")
     store = build_vectorstore()
+    if getattr(store, "embedder", None) is not None and not isinstance(
+        store.embedder, CachedEmbedder
+    ):
+        store.embedder = CachedEmbedder(
+            store.embedder,
+            get_retrieval_cache(),
+            model_name=os.getenv("EMBEDDING_MODEL", "bge-m3"),
+        )
     index = BM25Index()
     path = os.getenv("BM25_INDEX_PATH", "data/processed/bm25_index.json")
     if not Path(path).exists():
@@ -428,7 +467,22 @@ def _build_stack():
 
         build_bm25_from_qdrant(os.getenv("QDRANT_URL", "http://localhost:6333"), collection, path)
     index.load(path)
-    return HybridRetriever(store, index, top_k=50), index, collection
+    expand_flag = os.getenv("HYBRID_EXPAND_SPARSE_SYNONYMS", "true").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+    retriever = HybridRetriever(
+        store,
+        index,
+        top_k=50,
+        rrf_k=int(os.getenv("HYBRID_RRF_K", "40")),
+        dense_weight=float(os.getenv("HYBRID_DENSE_WEIGHT", "1.45")),
+        sparse_weight=float(os.getenv("HYBRID_SPARSE_WEIGHT", "0.55")),
+        expand_sparse_synonyms=expand_flag,
+    )
+    return retriever, index, collection
 
 
 def get_stack():
@@ -471,9 +525,22 @@ def search(
         },
     )
     started = time.perf_counter()
-    reranker = get_reranker(top_k) if mode == "reranked" else None
+    snapshot_id = index.manifest.get("snapshot_id")
+    cache = get_retrieval_cache()
+    cached_results = cache.get_search(
+        tenant_id=tenant_id,
+        snapshot_id=snapshot_id,
+        mode=mode,
+        query=query,
+        top_k=top_k,
+        candidate_k=candidate_k,
+        filters=clean_filters,
+        expand_context=expand_context,
+    )
+    cache_hit = cached_results is not None
+    reranker = get_reranker(top_k) if (mode == "reranked" and not cache_hit) else None
     expander = None
-    if expand_context:
+    if expand_context and not cache_hit:
         raw_expander = retriever.vector_store.expand_parent_context
         expander = (
             functools.partial(raw_expander, tenant_id=tenant_id)
@@ -489,17 +556,32 @@ def search(
         span_kind,
         attributes={**query_fingerprint(query), "mode": mode, "top_k": top_k},
     ) as span_attrs:
-        results = retriever.retrieve(
-            query,
-            filters=clean_filters,
-            mode=mode,
-            candidate_k=candidate_k,
-            reranker=reranker,
-            context_expander=expander,
-            **retrieve_kwargs,
-        )
+        if cached_results is not None:
+            results = cached_results
+        else:
+            results = retriever.retrieve(
+                query,
+                filters=clean_filters,
+                mode=mode,
+                candidate_k=candidate_k,
+                reranker=reranker,
+                context_expander=expander,
+                **retrieve_kwargs,
+            )
+            cache.set_search(
+                tenant_id=tenant_id,
+                snapshot_id=snapshot_id,
+                mode=mode,
+                query=query,
+                top_k=top_k,
+                candidate_k=candidate_k,
+                filters=clean_filters,
+                expand_context=expand_context,
+                results=results,
+            )
+        span_attrs["cache_hit"] = cache_hit
         span_attrs["result_count"] = len(results[:top_k])
-        span_attrs["snapshot_id"] = index.manifest.get("snapshot_id")
+        span_attrs["snapshot_id"] = snapshot_id
     elapsed = (time.perf_counter() - started) * 1000
     recorder.set_evidence_count(len(results[:top_k]))
     if active_recorder is None:
@@ -509,7 +591,12 @@ def search(
         principal,
         action="retrieval.search",
         resource_type="retrieval",
-        metadata={"mode": mode, "top_k": top_k, "result_count": len(results[:top_k])},
+        metadata={
+            "mode": mode,
+            "top_k": top_k,
+            "result_count": len(results[:top_k]),
+            "cache_hit": cache_hit,
+        },
     )
     return {
         "status": "ok" if results else "empty",
@@ -518,7 +605,8 @@ def search(
         "filters": clean_filters,
         "results": results[:top_k],
         "timings_ms": {"retrieval": round(elapsed, 2)},
-        "snapshot_id": index.manifest.get("snapshot_id"),
+        "snapshot_id": snapshot_id,
+        "cache_hit": cache_hit,
         "trace_id": recorder.trace_id,
         "correlation_id": recorder.correlation_id,
     }
@@ -547,6 +635,7 @@ def ingest_private_document(
     retriever, index, _ = get_stack()
     retriever.vector_store.upsert_private_chunks(chunks)
     index.add_documents(chunks)
+    get_retrieval_cache().invalidate_tenant(principal.org_id)
     try:
         return get_enterprise_service().create_document_record(
             principal,
@@ -592,6 +681,7 @@ def delete_private_document(*, document_id: str, principal: Principal) -> dict |
     deleted = get_enterprise_service().delete_document(principal, document_id, _cleanup)
     if deleted is None:
         return None
+    get_retrieval_cache().invalidate_tenant(principal.org_id)
     doc, chunks_removed = deleted
     return {
         "document_id": doc.document_id,
@@ -601,16 +691,25 @@ def delete_private_document(*, document_id: str, principal: Principal) -> dict |
 
 
 def get_reranker(top_k: int):
-    """Reuse the lazy cross-encoder without sharing mutable per-request settings."""
+    """Reuse the lazy reranker model without sharing mutable per-request settings."""
     global _reranker_model
+    backend = os.getenv("RERANKER_BACKEND", "fast_table_aware").strip() or "fast_table_aware"
+    max_candidates = int(os.getenv("RERANKER_POOL_LIMIT", "16"))
     with _reranker_lock:
         from finsight.retrieval.reranker import Reranker
 
         if _reranker_model is None:
             _reranker_model = Reranker(
-                device=os.getenv("RERANKER_DEVICE", "cpu")
+                device=os.getenv("RERANKER_DEVICE", "cpu"),
+                backend=backend,
+                max_candidates=max_candidates,
             )._get_model()
-        return Reranker(top_k=top_k, model=_reranker_model)
+        return Reranker(
+            top_k=top_k,
+            model=_reranker_model,
+            backend=backend,
+            max_candidates=max_candidates,
+        )
 
 
 def _infer_chunk_type(metadata: dict, text: str) -> str:
@@ -751,6 +850,7 @@ def health() -> dict:
     ent_status = enterprise_store_status()
     seeded_flag = demo_accounts_seeded_status()
     obs_status = observability_store_status()
+    cache_stats = retrieval_cache_stats()
     try:
         retriever, index, _ = get_stack()
         count = retriever.vector_store.count()
@@ -771,6 +871,7 @@ def health() -> dict:
             "observability_store": obs_status,
             "job_backend": job_backend_mode(),
             "rate_limit_backend": rate_limit_backend_mode(),
+            "retrieval_cache": cache_stats,
         }
     except Exception as exc:  # noqa: BLE001 - report dependency failures as degraded health.
         return {
@@ -787,6 +888,7 @@ def health() -> dict:
             "observability_store": obs_status,
             "job_backend": job_backend_mode(),
             "rate_limit_backend": rate_limit_backend_mode(),
+            "retrieval_cache": cache_stats,
         }
 
 
@@ -1409,8 +1511,15 @@ async def stream_research_chat(
                     _record_gateway_telemetry(
                         recorder, response, requested_provider=provider_id
                     )
-                    with recorder.span("citation.validate", "citation"):
-                        c_report = validate_citations("".join(streamed_text), evidence)
+                    from finsight.evaluation.faithfulness import evaluate_faithfulness
+
+                    with recorder.span("citation.validate", "citation") as cite_attrs:
+                        answer_str = "".join(streamed_text)
+                        c_report = validate_citations(answer_str, evidence)
+                        f_report = evaluate_faithfulness(answer_str, evidence)
+                        cite_attrs["faithfulness_score"] = f_report["faithfulness_score"]
+                        cite_attrs["numeric_accuracy"] = f_report["numeric_accuracy"]
+                        cite_attrs["numeric_mismatch_count"] = f_report["numeric_mismatch_count"]
                         recorder.set_citations(c_report)
                     yield {
                         "type": "complete",
